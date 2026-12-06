@@ -9,6 +9,8 @@ import {
   EVIDENCE_STROKES, OUT_OF_DATE_STROKE, PILL_HEIGHT, bundleLook, formatConfidence, hasPill, isAiEdge, lookOf, pillWidth, placePills,
 } from './lineageLook';
 import { LineageRowView } from './LineageRowView';
+import type { SourceDeviationMarks } from '../../../shared/traceability/sourceDeviations';
+import { UnmappedDeviations } from './DeviationMarks';
 import type { LineageSelection } from './types';
 import { useConnectorLayout } from './useConnectorLayout';
 
@@ -18,6 +20,8 @@ interface LineageGraphProps {
   root: string | null;
   selected: LineageSelection | null;
   zoom: number;
+  /** Where the import's deviations sit on its source (none for a project that was not imported). */
+  marks: SourceDeviationMarks;
   onSelectNode: (row: LineageRow) => void;
   onSelectEdge: (linkId: string) => void;
   onToggle: (artifactId: string) => void;
@@ -26,7 +30,7 @@ interface LineageGraphProps {
 
 /** The lineage canvas: cards in columns, connectors between their rows, and pills on the connectors. */
 export const LineageGraph: React.FC<LineageGraphProps> = ({
-  index, layout, root, selected, zoom, onSelectNode, onSelectEdge, onToggle, onExpand,
+  index, layout, root, selected, zoom, marks, onSelectNode, onSelectEdge, onToggle, onExpand,
 }) => {
   const { t } = useTranslation();
   const { content, register, connectors, size } = useConnectorLayout(layout, zoom);
@@ -121,10 +125,15 @@ export const LineageGraph: React.FC<LineageGraphProps> = ({
                         root={row.subject.id === root}
                         selected={row.subject.id === selectedNode}
                         anchor={register(row.subject.id)}
+                        deviations={marks.byFragment.get(row.subject.id)}
+                        deviationCount={marks.below.get(row.subject.id)}
                         onSelect={() => onSelectNode(row)}
                         onToggle={() => onToggle(row.subject.id)}
                       />
                     ))}
+                    {card.rows[0]?.expanded && marks.unmapped.has(card.subject.id) && (
+                      <UnmappedDeviations deviations={marks.unmapped.get(card.subject.id)!} />
+                    )}
                   </div>
                 ))}
               </div>

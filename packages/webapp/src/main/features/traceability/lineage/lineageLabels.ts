@@ -3,6 +3,7 @@ import type { TraceArtifact, TraceEvidence } from '../../../shared/types/traceab
 import { isCodeArtifact, isModelArtifact, isPromptArtifact, isRequirementArtifact } from '../../../shared/types/traceability';
 import type { TraceIndex } from '../../../shared/traceability/traceQueries';
 import { isDiagram, qualifiedName } from '../../../shared/traceability/traceQueries';
+import { isRecoverySource } from '../../../shared/traceability/sourceDeviations';
 import type { LineageRow, LineageSubject } from '../../../shared/traceability/lineage';
 import { elementTypeLabel, formatTime, operationLabel, requirementLabel } from '../traceLabels';
 
@@ -77,6 +78,8 @@ export function describeRow(t: TFunction, index: TraceIndex, row: LineageRow, lo
   if (isModelArtifact(artifact)) return { label, subtitle: elementTypeLabel(t, artifact.elementType) };
   if (isPromptArtifact(artifact)) return { label, subtitle: t('traceability.lineage.prompt') };
   if (isRequirementArtifact(artifact)) return { label, subtitle: requirementLabel(t, artifact.kind) };
+  // A source a model was recovered from is not a generated file.
+  if (depth === 0 && isRecoverySource(index, artifact)) return { label, subtitle: t('traceability.lineage.sourceFile') };
   // A file outside a run card says when it was generated; inside one, the run says it.
   if (depth === 0) return { label, subtitle: [t('traceability.lineage.file'), codeRun(index, artifact, locale)].filter(Boolean).join(' · ') };
   return { label };

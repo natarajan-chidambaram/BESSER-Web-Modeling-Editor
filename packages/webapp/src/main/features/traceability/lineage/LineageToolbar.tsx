@@ -102,6 +102,7 @@ const LineageLegend: React.FC = () => {
       {entry('aiLabelled', line(EVIDENCE_STROKES.AIEvidence))}
       {entry('outOfDate', <>{line(OUT_OF_DATE_STROKE)}<AlertTriangle className="size-3 text-warning" aria-hidden /></>)}
       {entry('upstreamChanged', line(OUT_OF_DATE_STROKE, true))}
+      {entry('deviation', <AlertTriangle className="size-3 fill-yellow-300 text-yellow-600" aria-hidden />)}
       {entry('width')}
     </div>
   );

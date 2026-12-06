@@ -1,6 +1,8 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
+import type { SourceImportDeviation } from '../../shared/types/project';
+import { sourceDeviationMarks } from '../../shared/traceability/sourceDeviations';
 import type { TraceIndex } from '../../shared/traceability/traceQueries';
 import type { Lineage, LineageRow } from '../../shared/traceability/lineage';
 import { expandableIds, lineageLayout, lineageOf, pathTo, runOfSubjectId } from '../../shared/traceability/lineage';
@@ -22,6 +24,8 @@ interface LineageViewProps {
   rootId: string | null;
   onRootChange: (artifactId: string | null) => void;
   onOpenElement: (artifactId: string) => void;
+  /** The deviations of the import the project's model was recovered from, marked on the source's lines. */
+  deviations?: SourceImportDeviation[];
 }
 
 /**
@@ -29,7 +33,7 @@ interface LineageViewProps {
  * Overview first; a card or row expands to show its parts that take part in links, and the model elements
  * the trace links nothing to, muted (see `lineage.ts`).
  */
-export const LineageView: React.FC<LineageViewProps> = ({ index, projectLineage, rootId, onRootChange, onOpenElement }) => {
+export const LineageView: React.FC<LineageViewProps> = ({ index, projectLineage, rootId, onRootChange, onOpenElement, deviations }) => {
   const root = rootId && index.artifacts.has(rootId) ? rootId : null;
   const whole = useMemo(() => projectLineage ?? lineageOf(index, null, { history: false }), [projectLineage, index]);
   // Full screen and zoom are the view's: a new starting point keeps them.
@@ -44,6 +48,7 @@ export const LineageView: React.FC<LineageViewProps> = ({ index, projectLineage,
       root={root}
       onRootChange={onRootChange}
       onOpenElement={onOpenElement}
+      deviations={deviations}
       fullScreen={fullScreen}
       setFullScreen={setFullScreen}
       zoom={zoom}
@@ -58,6 +63,7 @@ interface LineageExplorerProps {
   root: string | null;
   onRootChange: (artifactId: string | null) => void;
   onOpenElement: (artifactId: string) => void;
+  deviations?: SourceImportDeviation[];
   fullScreen: boolean;
   setFullScreen: React.Dispatch<React.SetStateAction<boolean>>;
   zoom: number;
@@ -65,9 +71,10 @@ interface LineageExplorerProps {
 }
 
 const LineageExplorer: React.FC<LineageExplorerProps> = ({
-  index, projectLineage, root, onRootChange, onOpenElement, fullScreen, setFullScreen, zoom, setZoom,
+  index, projectLineage, root, onRootChange, onOpenElement, deviations, fullScreen, setFullScreen, zoom, setZoom,
 }) => {
   const { t } = useTranslation();
+  const marks = useMemo(() => sourceDeviationMarks(index, deviations), [index, deviations]);
   const [history, setHistory] = useState(false);
   // The whole project's current lineage is the page's; only another start or the history is computed here.
   const lineage = useMemo(
@@ -126,6 +133,7 @@ const LineageExplorer: React.FC<LineageExplorerProps> = ({
           root={root}
           selected={selected}
           zoom={zoom}
+          marks={marks}
           onSelectNode={selectNode}
           onSelectEdge={selectEdge}
           onToggle={toggle}

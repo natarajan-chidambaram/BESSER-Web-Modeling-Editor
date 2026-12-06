@@ -189,6 +189,7 @@ export const TraceabilityPage: React.FC = () => {
                   rootId={root}
                   onRootChange={showLineage}
                   onOpenElement={openElement}
+                  deviations={currentProject?.sourceImport?.deviations}
                 />
               )}
               {url.tab === 'requirements' && (

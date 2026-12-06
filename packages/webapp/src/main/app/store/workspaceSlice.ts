@@ -10,6 +10,7 @@ import {
   PerspectiveSettings,
   ProjectConversation,
   ProjectDiagram,
+  SourceImportReport,
   SupportedDiagramType,
   QuantumCircuitData,
   defaultPerspectivesAllEnabled,
@@ -29,6 +30,7 @@ import {
   recordDiagramRenamed,
   recordDiagramUpdate,
   recordElementLineage,
+  recordGenerationTrace,
 } from '../../shared/traceability/traceStore';
 import type { DiagramChangeSource } from '../../shared/traceability/traceStore';
 import { dropLatestAgentIteration, recordAgentIteration } from '../../shared/services/agentChanges/agentChanges';
@@ -341,6 +343,25 @@ export const updateDiagramModelThunk = createAsyncThunk(
     if (updates.model && traceSource === 'assistant') recordAgentIteration(project.id, current.id, current.model, updated.model);
     if (undoesAssistantEdit) dropLatestAgentIteration(project.id, current.id);
     return updated;
+  },
+);
+
+/**
+ * Keep the report of the database import that created the open project (view-only, no revision bump). With the
+ * import's `trace` (the recovery: database item -> model element), the project records its trace from now on and
+ * starts with that one, as when a project file with a trace is imported.
+ */
+export const setSourceImportThunk = createAsyncThunk(
+  'workspace/setSourceImport',
+  async ({ report, trace }: { report: SourceImportReport; trace?: unknown }, { getState }) => {
+    const { project } = (getState() as { workspace: WorkspaceState }).workspace;
+    if (!project) throw new Error('No active project');
+    const settings = trace ? { ...project.settings, traceabilityEnabled: true } : project.settings;
+    ProjectStorageRepository.withoutNotify(() => {
+      ProjectStorageRepository.saveProject({ ...project, settings, sourceImport: report });
+    });
+    if (trace) recordGenerationTrace(project.id, { ...(trace as object), projectId: project.id });
+    return { report, traceabilityEnabled: trace ? true : undefined };
   },
 );
 
@@ -989,6 +1010,13 @@ const workspaceSlice = createSlice({
             ...state.project.settings,
             perspectives,
           };
+        }
+      })
+      .addCase(setSourceImportThunk.fulfilled, (state, action) => {
+        if (!state.project) return;
+        state.project.sourceImport = action.payload.report;
+        if (action.payload.traceabilityEnabled) {
+          state.project.settings = { ...state.project.settings, traceabilityEnabled: true };
         }
       })
       .addCase(setTraceabilityEnabledThunk.fulfilled, (state, action) => {
