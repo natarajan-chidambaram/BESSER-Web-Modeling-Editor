@@ -950,6 +950,21 @@
     }
   },
   "project": {
+    "resync": {
+      "open": "Re-sync from source",
+      "title": "Re-sync from source",
+      "description": "Give the source again (a dump or a connection). It is read and compared with the diagram the last import left; what the source changed is merged into your diagram and your own edits stay. Nothing changes until you apply.",
+      "compare": "Compare",
+      "apply": "Apply",
+      "unchanged": "The source has not changed since the last import. Your diagram is left as it is.",
+      "changes_one": "The source changed {{count}} element:",
+      "changes_other": "The source changed {{count}} elements:",
+      "conflicts_one": "{{count}} element was changed on both sides. Your version is kept:",
+      "conflicts_other": "{{count}} elements were changed on both sides. Your version is kept:",
+      "applied": "The source's changes were merged into the diagram.",
+      "failed": "The source could not be read again.",
+      "failedWith": "Re-sync failed: {{error}}"
+    },
     "field": {
       "name": "Name",
       "owner": "Owner",
@@ -4802,6 +4817,10 @@
         "SOURCE_CHANGED": "Out of date, source changed: the source changed after the link was made, so the target may no longer match it. Changes since:",
         "TARGET_CHANGED": "Out of date, target changed: the target was edited after the link was made, so it may no longer be what was derived. Edits since:",
         "UPSTREAM_CHANGED": "Upstream changed: neither end changed, but something the source was derived from did, so the source may need updating, and this link with it."
+      },
+      "origin": {
+        "source": "As the import made it",
+        "manual": "Manual: drawn or edited by you"
       },
       "legend": {
         "rule": "Rule",
