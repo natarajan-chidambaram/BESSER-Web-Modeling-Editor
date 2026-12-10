@@ -961,6 +961,9 @@
       "changes_other": "The source changed {{count}} elements:",
       "conflicts_one": "{{count}} element was changed on both sides. Your version is kept:",
       "conflicts_other": "{{count}} elements were changed on both sides. Your version is kept:",
+      "affected_one": "{{count}} generated file has code from the changed elements; generate again to update it:",
+      "affected_other": "{{count}} generated files have code from the changed elements; generate again to update them:",
+      "migration": "SQLite statements that bring a database made from the last import up to date:",
       "applied": "The source's changes were merged into the diagram.",
       "failed": "The source could not be read again.",
       "failedWith": "Re-sync failed: {{error}}"

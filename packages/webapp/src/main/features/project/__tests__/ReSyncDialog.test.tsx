@@ -5,12 +5,19 @@ import { ReSyncDialog } from '../ReSyncDialog';
 
 const resync = vi.fn();
 const dispatch = vi.fn();
+const traced = vi.fn(() => false);
+const affected = vi.fn(() => [] as unknown[]);
 
 vi.mock('react-i18next', () => ({ useTranslation: () => ({ t: (key: string) => key }) }));
 vi.mock('react-toastify', () => ({ toast: { success: vi.fn() } }));
 vi.mock('../../../shared/services/errors/reportError', () => ({ reportError: vi.fn() }));
 vi.mock('../../../app/store/hooks', () => ({ useAppDispatch: () => dispatch }));
 vi.mock('../../../app/store/workspaceSlice', () => ({ applyResyncThunk: (arg: unknown) => ({ arg }) }));
+vi.mock('../../../shared/traceability/traceStore', () => ({
+  isTraceabilityEnabled: () => traced(),
+  loadProjectTrace: () => Promise.resolve({}),
+}));
+vi.mock('../../../shared/traceability/resyncImpact', () => ({ affectedFiles: () => affected() }));
 vi.mock('../DatabaseSourceFields', () => ({
   DatabaseSourceFields: ({ value, onChange }: { value: { source: string }; onChange: (v: unknown) => void }) => (
     <input data-testid="source" value={value.source} onChange={(e) => onChange({ ...value, source: e.target.value })} />
@@ -30,6 +37,8 @@ const project = {
 describe('ReSyncDialog', () => {
   beforeEach(() => {
     resync.mockReset();
+    traced.mockReset().mockReturnValue(false);
+    affected.mockReset().mockReturnValue([]);
     dispatch.mockReset().mockReturnValue({ unwrap: () => Promise.resolve() });
   });
 
@@ -65,5 +74,27 @@ describe('ReSyncDialog', () => {
     const old = { ...(project as object), sourceImport: { kind: 'ddl', dialect: 'mysql', deviations: [] } } as never;
     const { container } = render(<ReSyncDialog project={old} open onOpenChange={() => undefined} />);
     expect(container.innerHTML).toBe('');
+  });
+  it('lists the generated files the changes reach when the project records a trace', async () => {
+    traced.mockReturnValue(true);
+    affected.mockReturnValue([{ path: 'tables.sql', lines: [[10, 15]] }]);
+    resync.mockResolvedValue({
+      unchanged: false, model: {}, recovery: {}, trace: undefined, conflicts: [],
+      changes: [{ kind: 'attribute_changed', elementId: 'db:column:tag:label', name: 'label', detail: '' }],
+    });
+    render(<ReSyncDialog project={project} open onOpenChange={() => undefined} />);
+    fireEvent.change(screen.getByTestId('source'), { target: { value: 'CREATE TABLE t (id INT);' } });
+    fireEvent.click(screen.getByTestId('resync-compare'));
+    expect(await screen.findByTestId('resync-affected')).toHaveTextContent('tables.sql (10-15)');
+  });
+  it('shows the migration statements of the changes', async () => {
+    resync.mockResolvedValue({
+      unchanged: false, model: {}, recovery: {}, trace: undefined, conflicts: [], migration: 'ALTER TABLE "tag" ADD COLUMN "colour" VARCHAR(20);',
+      changes: [{ kind: 'attribute_added', elementId: 'db:column:tag:colour', name: 'colour', detail: '' }],
+    });
+    render(<ReSyncDialog project={project} open onOpenChange={() => undefined} />);
+    fireEvent.change(screen.getByTestId('source'), { target: { value: 'CREATE TABLE t (id INT);' } });
+    fireEvent.click(screen.getByTestId('resync-compare'));
+    expect(await screen.findByTestId('resync-migration')).toHaveTextContent('ADD COLUMN "colour"');
   });
 });

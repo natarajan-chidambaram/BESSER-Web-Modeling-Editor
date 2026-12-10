@@ -7,6 +7,8 @@ import { useAppDispatch } from '../../app/store/hooks';
 import { applyResyncThunk } from '../../app/store/workspaceSlice';
 import { reportError } from '../../shared/services/errors/reportError';
 import { getActiveDiagram, type BesserProject } from '../../shared/types/project';
+import { affectedFiles, type AffectedFile } from '../../shared/traceability/resyncImpact';
+import { isTraceabilityEnabled, loadProjectTrace } from '../../shared/traceability/traceStore';
 import type { components } from '../../shared/api/generated/besser-openapi';
 import {
   DatabaseSourceFields,
@@ -35,12 +37,16 @@ export const ReSyncDialog: React.FC<ReSyncDialogProps> = ({ project, open, onOpe
   const [source, setSource] = useState<DatabaseSourceValue>({ kind: imported?.kind ?? 'ddl', dialect: (imported?.dialect ?? 'mysql') as DatabaseSourceValue['dialect'], source: '' });
   const [result, setResult] = useState<DbResyncResponse | null>(null);
   const [busy, setBusy] = useState(false);
+  const [affected, setAffected] = useState<AffectedFile[]>([]);
 
   if (!imported?.baseDiagram) return null;
   const base = imported.baseDiagram;
 
   const close = (next: boolean) => {
-    if (!next) setResult(null);
+    if (!next) {
+      setResult(null);
+      setAffected([]);
+    }
     onOpenChange(next);
   };
 
@@ -49,7 +55,12 @@ export const ReSyncDialog: React.FC<ReSyncDialogProps> = ({ project, open, onOpe
     if (!ours) return;
     try {
       setBusy(true);
-      setResult(await requestDatabaseResync(source, base, ours, t('project.resync.failed')));
+      const response = await requestDatabaseResync(source, base, ours, t('project.resync.failed'));
+      setResult(response);
+      // What the changes reach in the code generated before: by the trace links of the changed elements.
+      setAffected(isTraceabilityEnabled(project) && !response.unchanged
+        ? affectedFiles(await loadProjectTrace(project.id), response.changes.map((change) => change.elementId))
+        : []);
     } catch (error) {
       reportError(t('project.resync.failedWith', { error: error instanceof Error ? error.message : t('project.hub.unknownError') }), { error });
     } finally {
@@ -102,6 +113,24 @@ export const ReSyncDialog: React.FC<ReSyncDialogProps> = ({ project, open, onOpe
                     </li>
                   ))}
                 </ul>
+                {affected.length > 0 && (
+                  <div className="rounded-md border p-2 text-xs" data-testid="resync-affected">
+                    <p className="font-medium">{t('project.resync.affected', { count: affected.length })}</p>
+                    <ul className="list-disc pl-5">
+                      {affected.map((file) => (
+                        <li key={file.path}>
+                          {file.path}{file.lines.length > 0 ? ` (${file.lines.map(([from, to]) => `${from}-${to}`).join(', ')})` : ''}
+                        </li>
+                      ))}
+                    </ul>
+                  </div>
+                )}
+                {result.migration?.trim() && (
+                  <div className="text-xs" data-testid="resync-migration">
+                    <p className="font-medium">{t('project.resync.migration')}</p>
+                    <pre className="mt-1 max-h-40 overflow-auto rounded-md bg-muted p-2">{result.migration}</pre>
+                  </div>
+                )}
                 {result.conflicts.length > 0 && (
                   <div className="rounded-md border border-warning p-2 text-xs" data-testid="resync-conflicts">
                     <p className="font-medium">{t('project.resync.conflicts', { count: result.conflicts.length })}</p>
