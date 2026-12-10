@@ -34,6 +34,15 @@ export type ApollonOptions = {
   scale?: number;
 };
 
+/** Zoom and scroll position of the canvas (`ApollonEditor.view`). */
+export type CanvasView = {
+  zoom: number;
+  scrollLeft: number;
+  scrollTop: number;
+  outerScrollLeft: number;
+  outerScrollTop: number;
+};
+
 export type Selection = {
   elements: { [id: string]: boolean };
   relationships: { [id: string]: boolean };
@@ -435,8 +444,14 @@ export type UMLAssociation = UMLRelationship & {
   };
 };
 
+export type InterfaceBinding = { required: string; provided: string };
+export type CollaborationDirection = 'directed' | 'reciprocal';
+
 export type UMLComponentDependency = UMLRelationship & {
   stereotype?: string;
+  interfaceBinding?: InterfaceBinding;
+  /** Legacy collaborations omit this field and are reciprocal. */
+  collaborationDirection?: CollaborationDirection;
 };
 
 export type UMLDeploymentAssociation = UMLRelationship & {

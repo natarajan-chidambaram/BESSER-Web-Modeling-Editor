@@ -7,7 +7,7 @@
 
 import React, { useCallback, useContext, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
-import { ArrowDown, Boxes, Bot, ChevronDown, MessageSquarePlus, Layers, Palette, Code2, Sparkles, Flag, KeyRound, Check } from 'lucide-react';
+import { ArrowDown, ArrowDownToLine, Boxes, Bot, ChevronDown, MessageSquarePlus, Layers, Palette, Code2, Sparkles, Flag, KeyRound, Check } from 'lucide-react';
 import { ChatForm } from '@/components/chatbot-kit/ui/chat';
 import { MessageInput } from '@/components/chatbot-kit/ui/message-input';
 import { MessageList } from '@/components/chatbot-kit/ui/message-list';
@@ -261,6 +261,8 @@ export const AssistantWorkspaceDrawer: React.FC<AssistantWorkspaceDrawerProps> =
     messageListContainerRef,
     showScrollToBottom,
     scrollMessagesToBottom,
+    autoScroll,
+    toggleAutoScroll,
     handleSubmit,
     generateAgain,
     latestRunId,
@@ -368,6 +370,8 @@ export const AssistantWorkspaceDrawer: React.FC<AssistantWorkspaceDrawerProps> =
       return;
     }
     if (shouldOpenGuiTab(action)) {
+      // The open drawer covers the editor: close it or the switch is invisible.
+      onOpenChange(false);
       void switchDiagram('GUINoCodeDiagram');
       return;
     }
@@ -739,7 +743,7 @@ export const AssistantWorkspaceDrawer: React.FC<AssistantWorkspaceDrawerProps> =
           <div
             aria-hidden="true"
             onPointerDown={handlePointerDown}
-            className="absolute inset-x-0 top-0 z-20 flex h-8 cursor-grab touch-none items-center justify-center active:cursor-grabbing"
+            className="absolute inset-x-0 top-0 z-20 flex h-8 cursor-grab touch-none items-center justify-center bg-gradient-to-b from-background via-background/80 to-transparent active:cursor-grabbing"
           >
             <span className="h-1 w-10 rounded-full bg-muted-foreground/25" />
           </div>
@@ -984,7 +988,8 @@ export const AssistantWorkspaceDrawer: React.FC<AssistantWorkspaceDrawerProps> =
             <>
               {/* Messages — kept at max-w-4xl (896px) for readability */}
               <div className="relative min-h-0 flex-1">
-                <div ref={messageListContainerRef} className="h-full overflow-y-auto overscroll-contain bg-gradient-to-b from-muted/10 via-background to-muted/5 px-4 py-6 sm:px-8">
+                {/* relative: the screen-reader announcer is absolute and must stay inside this scroll box */}
+                <div ref={messageListContainerRef} className="relative h-full overflow-y-auto overscroll-contain bg-gradient-to-b from-muted/10 via-background to-muted/5 px-4 py-6 sm:px-8">
                   <div className="mx-auto w-full max-w-4xl">
                     {/* Study-mode notice (regular sessions render nothing) */}
                     <PilotSessionNotice className="mb-4" />
@@ -1041,13 +1046,30 @@ export const AssistantWorkspaceDrawer: React.FC<AssistantWorkspaceDrawerProps> =
               {/* Bottom bar — kept at max-w-4xl (896px) to match messages */}
               <div className="shrink-0 border-t border-border/40 bg-background/85 px-4 pb-14 pt-3 backdrop-blur-md sm:px-8">
                 <div className="mx-auto w-full max-w-4xl">
-                  <div className="mb-2 flex items-center justify-between">
+                  {/* Wraps instead of overlapping on a phone; below sm the buttons show icons only. */}
+                  <div className="mb-2 flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
                     <div className="flex min-w-0 items-center gap-2 text-[11px] text-muted-foreground">
-                      <span className={cn('size-1.5 rounded-full', getConnectionDotClass(connectionStatus))} />
-                      <span className="font-medium">{t(getConnectionLabelKey(connectionStatus))}</span>
-                      <GenerationKeyChip onClick={() => setByokOpen(true)} />
+                      <span className={cn('size-1.5 shrink-0 rounded-full', getConnectionDotClass(connectionStatus))} />
+                      <span className="shrink-0 font-medium">{t(getConnectionLabelKey(connectionStatus))}</span>
+                      <GenerationKeyChip onClick={() => setByokOpen(true)} className="min-w-0" />
                     </div>
-                    <div className="flex items-center gap-1.5">
+                    <div className="ml-auto flex shrink-0 items-center gap-1.5">
+                      <Button
+                        variant="ghost"
+                        size="icon"
+                        className={cn(
+                          'size-7 rounded-lg text-muted-foreground hover:text-foreground',
+                          autoScroll && 'bg-brand/[0.06] text-brand hover:text-brand',
+                        )}
+                        aria-pressed={autoScroll}
+                        aria-label={t('assistant.chat.autoScroll', 'Auto-scroll')}
+                        title={autoScroll
+                          ? t('assistant.chat.autoScrollOn', 'Auto-scroll is on: new messages scroll into view')
+                          : t('assistant.chat.autoScrollOff', 'Auto-scroll is off: the chat stays where you are')}
+                        onClick={toggleAutoScroll}
+                      >
+                        <ArrowDownToLine className="size-3.5" />
+                      </Button>
                       <Button
                         variant="ghost"
                         size="sm"
@@ -1056,10 +1078,12 @@ export const AssistantWorkspaceDrawer: React.FC<AssistantWorkspaceDrawerProps> =
                           overviewOpen && 'bg-brand/[0.06] text-brand hover:text-brand',
                         )}
                         aria-pressed={overviewOpen}
+                        aria-label={t('assistant.chat.yourModel', 'Your model')}
+                        title={t('assistant.chat.yourModel', 'Your model')}
                         onClick={() => setOverviewOpen((v) => !v)}
                       >
                         <Boxes className="size-3.5" />
-                        {t('assistant.chat.yourModel', 'Your model')}
+                        <span className="hidden sm:inline">{t('assistant.chat.yourModel', 'Your model')}</span>
                       </Button>
                       <Button
                         variant="ghost"
@@ -1068,12 +1092,20 @@ export const AssistantWorkspaceDrawer: React.FC<AssistantWorkspaceDrawerProps> =
                           'h-7 gap-1.5 rounded-lg px-2.5 text-xs text-muted-foreground hover:text-foreground',
                           savedApiKey && 'text-brand hover:text-brand',
                         )}
+                        aria-label={savedApiKey
+                          ? t('assistant.chat.apiKeySet', 'API key set')
+                          : t('assistant.chat.useOwnApiKey', 'Use your own API key')}
+                        title={savedApiKey
+                          ? t('assistant.chat.apiKeySet', 'API key set')
+                          : t('assistant.chat.useOwnApiKey', 'Use your own API key')}
                         onClick={() => setByokOpen(true)}
                       >
                         <KeyRound className="size-3.5" />
-                        {savedApiKey
-                          ? t('assistant.chat.apiKeySet', 'API key set')
-                          : t('assistant.chat.useOwnApiKey', 'Use your own API key')}
+                        <span className="hidden sm:inline">
+                          {savedApiKey
+                            ? t('assistant.chat.apiKeySet', 'API key set')
+                            : t('assistant.chat.useOwnApiKey', 'Use your own API key')}
+                        </span>
                         {savedApiKey ? <Check className="size-3" /> : null}
                       </Button>
                       <Button
@@ -1081,10 +1113,11 @@ export const AssistantWorkspaceDrawer: React.FC<AssistantWorkspaceDrawerProps> =
                         size="sm"
                         className="h-7 gap-1.5 rounded-lg border-border/50 px-2.5 text-xs"
                         onClick={requestNewChat}
+                        aria-label={t('assistant.chat.newChat')}
                         title={t('assistant.chat.newConversationTitle')}
                       >
                         <MessageSquarePlus className="size-3.5" />
-                        {t('assistant.chat.newChat')}
+                        <span className="hidden sm:inline">{t('assistant.chat.newChat')}</span>
                       </Button>
                       <Button
                         variant="ghost"

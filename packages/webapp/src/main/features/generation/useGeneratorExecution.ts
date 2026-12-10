@@ -1,3 +1,5 @@
+import { aggregateProfilePersonalization, mergeProfileModels, usesProfileAuthoredPersonalization } from '../../shared/utils/personalization-aggregation';
+import { splitUserDiagramIntoProfiles, uniquifyNames, mergeSingletonBoxes, reinjectHiddenContainers } from '../../shared/utils/user-profile-graph';
 /**
  * useGeneratorExecution
  *
@@ -21,6 +23,7 @@ import { toast } from 'react-toastify';
 
 import { useAppDispatch } from '../../app/store/hooks';
 import { notifyError, reportError } from '../../shared/services/errors/reportError';
+import { resolveAgentModelsForGeneration, withSharedAgentComponents } from '../../shared/services/agent-variants/agent-variants-service';
 import { useProject } from '../../app/hooks/useProject';
 import { elapsedMs, errorProperties, track, type ModelMetrics } from '../../shared/services/analytics/events';
 import { BACKEND_URL, SHOW_FULL_AGENT_CONFIGURATION } from '../../shared/constants/constant';
@@ -53,6 +56,7 @@ import {
   normalizeAgentRuntimeConfig,
 } from '../../shared/services/storage/local-storage-repository';
 import { ProjectStorageRepository } from '../../shared/services/storage/ProjectStorageRepository';
+import { globalConfirm } from '../../shared/services/confirm/globalConfirm';
 import {
   validateJavaClassName,
   validateJavaPackageName,
@@ -528,14 +532,6 @@ export interface GeneratorConfigState {
   jsonSchemaMode: JSONSchemaConfig['mode'];
 
   // ── Agent ────────────────────────────────────────────────────────────────
-  /** Source language for the agent (e.g. 'english'). 'none' = not set. */
-  sourceLanguage: string;
-  /** Language currently picked in the dropdown but not yet added. */
-  pendingAgentLanguage: string;
-  /** Languages the agent will be translated to. */
-  selectedAgentLanguages: string[];
-  /** Whether at least one saved agent configuration preset exists. */
-  hasSavedAgentConfiguration: boolean;
   /** Advanced mode selector (visible only when SHOW_FULL_AGENT_CONFIGURATION). */
   agentMode: 'original' | 'configuration' | 'personalization';
   /** Stored agent configuration presets. */
@@ -571,9 +567,6 @@ export interface GeneratorConfigState {
   onSupabaseUserRootChange: (v: string) => void;
   onSqlAlchemyDbmsChange: (v: SQLAlchemyConfig['dbms']) => void;
   onJsonSchemaModeChange: (v: JSONSchemaConfig['mode']) => void;
-  onSourceLanguageChange: (v: string) => void;
-  onPendingAgentLanguageChange: (v: string) => void;
-  onSelectedAgentLanguagesChange: (v: string[]) => void;
   onQiskitBackendChange: (v: QiskitConfig['backend']) => void;
   onQiskitShotsChange: (v: number) => void;
   /** Merge a partial update into the forecaster settings. */
@@ -669,13 +662,9 @@ export function useGeneratorExecution(editor: ApollonEditor | undefined): UseGen
   const [supabaseUserRoot, setSupabaseUserRoot] = useState<string>('User');
   const [sqlAlchemyDbms, setSqlAlchemyDbms] = useState<SQLAlchemyConfig['dbms']>('sqlite');
   const [jsonSchemaMode, setJsonSchemaMode] = useState<JSONSchemaConfig['mode']>('regular');
-  const [sourceLanguage, setSourceLanguage] = useState('none');
-  const [selectedAgentLanguages, setSelectedAgentLanguages] = useState<string[]>([]);
-  const [pendingAgentLanguage, setPendingAgentLanguage] = useState('none');
   const [qiskitBackend, setQiskitBackend] = useState<QiskitConfig['backend']>('aer_simulator');
   const [qiskitShots, setQiskitShots] = useState<number>(1024);
   const [forecasterConfig, setForecasterConfig] = useState<ForecasterConfig>(DEFAULT_FORECASTER_CONFIG);
-  const [hasSavedAgentConfiguration, setHasSavedAgentConfiguration] = useState(true);
   const [agentMode, setAgentMode] = useState<'original' | 'configuration' | 'personalization'>('original');
   const [storedAgentConfigurations, setStoredAgentConfigurations] = useState<any[]>([]);
   const [storedAgentMappings, setStoredAgentMappings] = useState<any[]>([]);
@@ -733,7 +722,6 @@ export function useGeneratorExecution(editor: ApollonEditor | undefined): UseGen
 
     try {
       const allSavedConfigurations = LocalStorageRepository.getAgentConfigurations();
-      setHasSavedAgentConfiguration(allSavedConfigurations.length > 0);
 
       if (SHOW_FULL_AGENT_CONFIGURATION) {
         const usableConfigs = allSavedConfigurations.filter((entry) =>
@@ -870,7 +858,20 @@ export function useGeneratorExecution(editor: ApollonEditor | undefined): UseGen
             }
           }
 
-          const webAppResult = await runGen(null, 'web_app', activeDiagramTitle, config as any);
+          let webAppResult = await runGen(null, 'web_app', activeDiagramTitle, config as any);
+          if (!webAppResult.ok && webAppResult.reason === 'read_aloud_audio_unavailable') {
+            // The audio of the read-aloud texts is made while generating and could not be
+            // (no text-to-speech key, or too much text on a page): let the user decide.
+            const withoutAudio = await globalConfirm({
+              title: t('generation.readAloudAudio.title'),
+              description: t('generation.readAloudAudio.description', { reason: webAppResult.error }),
+              confirmLabel: t('generation.readAloudAudio.confirm'),
+            });
+            if (!withoutAudio) {
+              return { ok: false, error: webAppResult.error, reason: 'read_aloud_audio_declined', cause: webAppResult.cause };
+            }
+            webAppResult = await runGen(null, 'web_app', activeDiagramTitle, { ...(config as object | undefined), readAloudAudio: false } as any);
+          }
           if (!mountedRef.current) return { ok: false, error: 'Component unmounted', reason: 'unmounted' };
           return webAppResult;
         }
@@ -900,7 +901,7 @@ export function useGeneratorExecution(editor: ApollonEditor | undefined): UseGen
               reason: 'wrong_context',
             };
           }
-          const nnResult = await runGen(editor, generatorType, activeDiagramTitle, config as any);
+          const nnResult = await runGen(editor ?? null, generatorType, activeDiagramTitle, config as any);
           if (!mountedRef.current) return { ok: false, error: 'Component unmounted', reason: 'unmounted' };
           return nnResult;
         }
@@ -1334,17 +1335,21 @@ export function useGeneratorExecution(editor: ApollonEditor | undefined): UseGen
       ...systemConfig,
     };
 
-    if (selectedAgentLanguages.length > 0) {
-      baseConfig = {
-        ...baseConfig,
-        languages: { source: sourceLanguage, target: selectedAgentLanguages },
-      };
-    }
 
     let finalConfig: AgentConfig = baseConfig;
     let agentModelOverride: UMLModel | undefined;
 
-    if (agentGenerationMode === 'personalization') {
+    const profileModels = mergeProfileModels(
+      LocalStorageRepository.getUserProfiles()
+        .filter((profile) => isUMLModel(profile.model) && profile.model.type === UMLDiagramType.UserDiagram)
+        .map((profile) => ({ id: profile.id, model: profile.model as UMLModel })),
+      (currentProject?.diagrams?.UserDiagram ?? [])
+        .filter((diagram) => isUMLModel(diagram.model) && diagram.model.type === UMLDiagramType.UserDiagram)
+        .map((diagram) => ({ id: diagram.id, model: diagram.model as UMLModel })),
+    );
+    const useProfileRules = usesProfileAuthoredPersonalization(profileModels);
+
+    if (agentGenerationMode === 'personalization' && !useProfileRules && LocalStorageRepository.getAgentProfileConfigurationMappings().length > 0) {
       const localProfiles = LocalStorageRepository.getUserProfiles();
       const projectProfiles = (currentProject?.diagrams?.UserDiagram ?? [])
         .filter((diagram) => isUMLModel(diagram.model) && diagram.model.type === UMLDiagramType.UserDiagram)
@@ -1371,7 +1376,12 @@ export function useGeneratorExecution(editor: ApollonEditor | undefined): UseGen
           const config = configById.get(entry.agentConfigurationId) || null;
           const variantModel = variantByConfigurationId.get(entry.agentConfigurationId)?.model;
           const fallbackAgentModel = config?.personalizedAgentModel || config?.baseAgentModel || null;
-          const agentModel = variantModel || fallbackAgentModel;
+          const storedAgentModel = variantModel || fallbackAgentModel;
+          const liveAgentModel = activeAgentDiagram && isUMLModel(activeAgentDiagram.model)
+            ? (activeAgentDiagram.model as UMLModel) : null;
+          const agentModel = storedAgentModel && liveAgentModel
+            ? withSharedAgentComponents(storedAgentModel as UMLModel, liveAgentModel)
+            : storedAgentModel;
 
           if (!profile || !agentModel || !config) {
             return null;
@@ -1391,7 +1401,7 @@ export function useGeneratorExecution(editor: ApollonEditor | undefined): UseGen
         })
         .filter((entry): entry is {
           name: string;
-          configuration: Record<string, any>;
+          configuration: (typeof configs)[number]['config'];
           user_profile: Record<string, any>;
           agent_model: Record<string, any>;
         } => Boolean(entry));
@@ -1407,27 +1417,72 @@ export function useGeneratorExecution(editor: ApollonEditor | undefined): UseGen
         personalizationMapping,
       };
 
-      // Personalization codegen rebuilds every variant on top of the model the
-      // backend receives. Send the un-personalized base from localStorage so
-      // generation is deterministic — without this, whichever variant is
-      // active in the editor would silently become the new "base" each variant
-      // is layered onto.
-      const baseAgentDiagramId = activeAgentDiagram?.id;
-      const storedBase = baseAgentDiagramId
-        ? LocalStorageRepository.getAgentBaseModel(baseAgentDiagramId)
-        : null;
-      if (storedBase && isUMLModel(storedBase) && storedBase.type === UMLDiagramType.AgentDiagram) {
-        agentModelOverride = storedBase;
-      } else {
-        // No stored base resolved — generation falls back to the active editor
-        // model, which may be a personalized variant rather than the
-        // un-personalized base. Surface it instead of silently shipping the
-        // wrong base.
-        console.warn(
-          '[generation] Personalization mode could not resolve a stored agent base model; ' +
-            'falling back to the active diagram. Save & Apply at least once to capture the base.',
-        );
+      // Personalization codegen rebuilds every variant on top of the model the backend
+      // receives: send the un-personalized base, so whichever variant is open in the editor
+      // does not silently become the base. It carries the live agent components.
+      const resolvedModels = resolveAgentModelsForGeneration(activeAgentDiagram ?? null);
+      if (resolvedModels) agentModelOverride = resolvedModels.base;
+    }
+    else if (agentGenerationMode === 'personalization') {
+      // Personalization is now authored directly on each UserDiagram profile:
+      // the per-element specs (profile-level + attribute-level) live on the
+      // model, and `aggregateProfilePersonalization` collapses them into the
+      // flat `configuration` the backend expects. There is no longer a separate
+      // stored agent-config, profile→config mapping, or per-config variant — a
+      // profile IS its configuration.
+      // A UserDiagram tab may hold several `User` elements; each is its own
+      // profile (a User plus its reachable subgraph — "Users are walls"). Gather
+      // every UserDiagram model and split it into per-profile sub-models.
+      const userModels = profileModels;
+
+      // The un-personalized base is the same for every profile; the backend layers each
+      // profile's configuration on top of it. Each personalized profile ships its stored
+      // variant (the output of the Personalize button). The version open in the editor is
+      // read from the live model, and every model gets the live agent components (an LLM
+      // added after personalizing would otherwise be missing from the variants).
+      const resolvedModels = resolveAgentModelsForGeneration(activeAgentDiagram ?? null);
+      if (!resolvedModels) {
+        reportError(t('generation.toasts.noValidPersonalizationMappings'));
+        trackInvalidGeneratorInput('agent');
+        return;
       }
+      const resolvedBase = resolvedModels.base;
+      agentModelOverride = resolvedBase;
+      const variantModelByProfileName = resolvedModels.variantModelByProfileName;
+
+      const personalizationMapping = uniquifyNames(
+        userModels.flatMap((model) =>
+          splitUserDiagramIntoProfiles(model).map((profile) => {
+            // Fuse the `single`-cardinality granular chips (age+nationality →
+            // one Personal_Information) so the shipped user_profile matches the
+            // metamodel. Then re-insert hidden grouping containers (Competence,
+            // Accessibility) so the backend receives the expected nesting depth
+            // (User→Competence→Language rather than the flat User→Language).
+            const merged = reinjectHiddenContainers(mergeSingletonBoxes(profile.model));
+            // Use the stored personalized model for this profile (output of
+            // the Personalize button). Fall back to the base when not yet personalized.
+            const storedVariantModel = variantModelByProfileName.get(profile.name);
+            return {
+              name: profile.name,
+              configuration: aggregateProfilePersonalization(merged)
+                .configuration as Record<string, any>,
+              user_profile: structuredClone(merged) as Record<string, any>,
+              agent_model: prepareAgentModelForBackend(storedVariantModel ?? resolvedBase, activeAgentDiagram ?? null) as Record<string, any>,
+            };
+          }),
+        ),
+      );
+
+      if (personalizationMapping.length === 0) {
+        reportError(t('generation.toasts.noValidPersonalizationMappings'));
+        trackInvalidGeneratorInput('agent');
+        return;
+      }
+
+      finalConfig = {
+        ...baseConfig,
+        personalizationMapping,
+      };
     }
 
     const shouldSendConfig = Object.keys(finalConfig).length > 0;
@@ -1439,8 +1494,6 @@ export function useGeneratorExecution(editor: ApollonEditor | undefined): UseGen
     setConfigDialog('none');
   }, [
     currentProject,
-    selectedAgentLanguages,
-    sourceLanguage,
     executeGenerator,
     agentGenerationMode,
     agentVariantOptions,
@@ -1520,13 +1573,9 @@ export function useGeneratorExecution(editor: ApollonEditor | undefined): UseGen
     supabaseUserRoot,
     sqlAlchemyDbms,
     jsonSchemaMode,
-    sourceLanguage,
-    pendingAgentLanguage,
-    selectedAgentLanguages,
     qiskitBackend,
     qiskitShots,
     forecasterConfig,
-    hasSavedAgentConfiguration,
     agentMode,
     storedAgentConfigurations,
     storedAgentMappings,
@@ -1551,9 +1600,6 @@ export function useGeneratorExecution(editor: ApollonEditor | undefined): UseGen
     onSupabaseUserRootChange: setSupabaseUserRoot,
     onSqlAlchemyDbmsChange: setSqlAlchemyDbms,
     onJsonSchemaModeChange: setJsonSchemaMode,
-    onSourceLanguageChange: setSourceLanguage,
-    onPendingAgentLanguageChange: setPendingAgentLanguage,
-    onSelectedAgentLanguagesChange: setSelectedAgentLanguages,
     onQiskitBackendChange: setQiskitBackend,
     onQiskitShotsChange: setQiskitShots,
     onForecasterConfigChange: handleForecasterConfigChange,
