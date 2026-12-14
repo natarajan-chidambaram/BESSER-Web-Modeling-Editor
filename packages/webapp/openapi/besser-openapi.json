@@ -2477,6 +2477,106 @@
         }
       }
     },
+    "/besser_api/reverse/migrate-data": {
+      "post": {
+        "tags": [
+          "reverse engineering"
+        ],
+        "summary": "Db Migrate Data Endpoint",
+        "description": "Copies the rows of a live source database into a target database whose schema was generated from the\nreviewed model (one-off, in one transaction: a failure writes nothing). Tables and columns are matched by name.\nWhat cannot be carried over exactly is a ``warnings`` entry, not a failure; a target table that already holds\nrows is skipped. Off unless the server allows live database access (``BESSER_DB_IMPORT_ALLOW_LIVE``).",
+        "operationId": "db_migrate_data_endpoint_besser_api_reverse_migrate_data_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DbDataMigrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DbDataMigrationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/besser_api/reverse/export-data": {
+      "post": {
+        "tags": [
+          "reverse engineering"
+        ],
+        "summary": "Db Export Data Endpoint",
+        "description": "The data of an imported database as a ZIP for the generated application: ``data/seed.db`` (a ready SQLite\ndatabase) or ``data/seed.sql`` (INSERT statements for MySQL / PostgreSQL), written for the schema the SQL\ngenerator makes from the class diagram, plus ``data/README.txt``. Nothing of the data is kept. The number of\nvalues that did not carry over is in the ``X-Data-Warnings`` header and named in the README.",
+        "operationId": "db_export_data_endpoint_besser_api_reverse_export_data_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DbDataExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/zip": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/besser_api/reverse/capabilities": {
+      "get": {
+        "tags": [
+          "reverse engineering"
+        ],
+        "summary": "Db Capabilities Endpoint",
+        "description": "What this server lets the editor do with live databases: the editor hides the data-copy button when off.",
+        "operationId": "db_capabilities_endpoint_besser_api_reverse_capabilities_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
     "/besser_api/kg/config": {
       "get": {
         "tags": [
@@ -5190,6 +5290,136 @@
         "title": "CreateRepoForProjectResponse",
         "description": "Response for creating repo with project."
       },
+      "DbDataExportRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "live",
+              "ddl"
+            ],
+            "title": "Kind",
+            "description": "live: source is a database URL; ddl: the data is INSERTs"
+          },
+          "source": {
+            "type": "string",
+            "format": "password",
+            "title": "Source",
+            "description": "The database URL, or the SQL text whose INSERT statements are loaded",
+            "writeOnly": true
+          },
+          "dialect": {
+            "type": "string",
+            "enum": [
+              "mysql",
+              "sqlite",
+              "postgresql"
+            ],
+            "title": "Dialect",
+            "description": "Dialect of the SQL text (kind=ddl)",
+            "default": "mysql"
+          },
+          "diagram": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Diagram",
+            "description": "The class diagram the application is generated from"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Title",
+            "default": "Model"
+          },
+          "targetDialect": {
+            "type": "string",
+            "enum": [
+              "mysql",
+              "sqlite",
+              "postgresql"
+            ],
+            "title": "Targetdialect",
+            "description": "sqlite: a ready seed.db; mysql / postgresql: seed.sql of INSERT statements",
+            "default": "sqlite"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "source",
+          "diagram"
+        ],
+        "title": "DbDataExportRequest",
+        "description": "The data of an imported database as a seed for the application generated from the reviewed class diagram."
+      },
+      "DbDataMigrationRequest": {
+        "properties": {
+          "source": {
+            "type": "string",
+            "format": "password",
+            "title": "Source",
+            "description": "URL of the database to read, such as mysql+pymysql://user:pw@host/db",
+            "writeOnly": true
+          },
+          "target": {
+            "type": "string",
+            "format": "password",
+            "title": "Target",
+            "description": "URL of the database to fill, e.g. postgresql+psycopg2://user:pw@host/db; its tables must exist and be empty",
+            "writeOnly": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "source",
+          "target"
+        ],
+        "title": "DbDataMigrationRequest",
+        "description": "Copy the rows of one live database into another whose schema was generated from the reviewed model."
+      },
+      "DbDataMigrationResponse": {
+        "properties": {
+          "ok": {
+            "type": "boolean",
+            "title": "Ok",
+            "description": "Nothing failed and every table has as many rows in the target as in the source"
+          },
+          "tables": {
+            "items": {
+              "$ref": "#/components/schemas/DbTableCopy"
+            },
+            "type": "array",
+            "title": "Tables"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "error": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Error",
+            "description": "Set when the copy was rolled back; nothing was written"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ok",
+          "tables",
+          "warnings"
+        ],
+        "title": "DbDataMigrationResponse",
+        "description": "The outcome of a data migration: per-table counts and every warning (nothing is rejected silently)."
+      },
       "DbImportRequest": {
         "properties": {
           "kind": {
@@ -5482,6 +5712,46 @@
         ],
         "title": "DbResyncResponse",
         "description": "The merged class diagram, what changed in the source, and what needs a decision."
+      },
+      "DbTableCopy": {
+        "properties": {
+          "table": {
+            "type": "string",
+            "title": "Table"
+          },
+          "rowsSource": {
+            "type": "integer",
+            "title": "Rowssource"
+          },
+          "rowsCopied": {
+            "type": "integer",
+            "title": "Rowscopied"
+          },
+          "rowsTarget": {
+            "type": "integer",
+            "title": "Rowstarget"
+          },
+          "skipped": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Skipped"
+          }
+        },
+        "type": "object",
+        "required": [
+          "table",
+          "rowsSource",
+          "rowsCopied",
+          "rowsTarget"
+        ],
+        "title": "DbTableCopy",
+        "description": "What happened to one table."
       },
       "DeployToGitHubResponse": {
         "properties": {
@@ -6498,6 +6768,16 @@
               }
             ]
           },
+          "source_import": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SourceImportResponse"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
           "message": {
             "anyOf": [
               {
@@ -6542,6 +6822,7 @@
           "commit_sha",
           "analysis",
           "proposed_diagram",
+          "source_import",
           "message",
           "ai_reading_offered",
           "has_code",
@@ -9344,6 +9625,45 @@
         ],
         "title": "SmartPushDeployConfig",
         "description": "Deployment target for ``POST /besser_api/spec-driven/push-to-github``.\n\nMirrors the ``deploy_config`` block the existing ``/deploy-webapp``\nendpoint reads from its body, but as a typed model. ``is_private``\ndefaults to ``True`` — a spec-driven generation run is customized,\nunreviewed LLM output and should not be world-readable by accident."
+      },
+      "SourceImportResponse": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "dialect": {
+            "type": "string",
+            "title": "Dialect"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "warnings": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "trace": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Trace"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "dialect",
+          "name",
+          "warnings",
+          "trace"
+        ],
+        "title": "SourceImportResponse",
+        "description": "The ``.sql`` file a proposed diagram was read from, with what the model cannot hold and the trace."
       },
       "SpecDrivenCapsResponse": {
         "properties": {
