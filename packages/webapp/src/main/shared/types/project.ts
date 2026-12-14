@@ -345,6 +345,11 @@ export interface SourceImportReport {
   /** When the source was read (ISO 8601). */
   importedAt: string;
   deviations: SourceImportDeviation[];
+  /** The user asked for the data to be migrated once the application is generated. The data itself, and any
+   *  database URL, are never kept in the project. */
+  migrateData?: boolean;
+  /** Where the data goes: into the generated ZIP, or straight into another database (its URL is asked then). */
+  migrateMode?: 'zip' | 'url';
   /** The class diagram as the import left it (not shown): what the editor's diagram is compared with to tell
    *  an element still as the source made it from one the user added or edited. */
   baseDiagram?: Record<string, unknown>;

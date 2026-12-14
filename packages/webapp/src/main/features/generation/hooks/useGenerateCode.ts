@@ -32,6 +32,7 @@ import {
   recordGenerationTrace,
   traceActorName,
 } from '../../../shared/traceability/traceStore';
+import { addDataSeed, seedDialectOf } from '../../project/dataSeed';
 import { toastTraced, type TraceabilityTarget } from '../../traceability';
 import { offerGeneratedCodeOnGitHub } from '../../github';
 import type { AgentConfigurationPayload } from '../../../shared/types/agent-config';
@@ -259,6 +260,8 @@ async function runGenerationRequest(
   announce: (traced: boolean) => void,
   t: TFunction,
   opts?: GenerationOptions,
+  /** Adds to a generated ZIP before it is delivered (the imported data). */
+  attach: (blob: Blob, fileName: string) => Promise<Blob> = async (blob) => blob,
 ): Promise<GenerationResult> {
   let traceLost = false;
   if (traced && project) {
@@ -272,7 +275,7 @@ async function runGenerationRequest(
       traceLost = true;
     }
     if (received) {
-      const result = deliver(received.blob, received.response.fileName);
+      const result = deliver(await attach(received.blob, received.response.fileName), received.response.fileName);
       announce(recordGenerationTrace(project.id, { ...received.response.trace, projectId: project.id }));
       return result;
     }
@@ -280,7 +283,7 @@ async function runGenerationRequest(
   try {
     const { blob, headers } = await plain();
     if (traceLost) toast.warn(t('generation.toasts.traceNotRecorded'));
-    const result = deliver(blob, fileNameOf(headers));
+    const result = deliver(await attach(blob, fileNameOf(headers)), fileNameOf(headers));
     announce(false);
     return result;
   } catch (error) {
@@ -371,6 +374,7 @@ export const useGenerateCode = () => {
         },
         t,
         opts,
+        (blob, fileName) => addDataSeed(currentProject, blob, fileName, seedDialectOf(config), t),
       );
     },
     [downloadFile, t],

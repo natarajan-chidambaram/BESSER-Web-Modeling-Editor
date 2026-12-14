@@ -59,11 +59,14 @@ import {
   DatabaseDeviations,
   DatabaseSourceFields,
   isDatabaseSourceComplete,
+  migratesData,
+  migrationSourceOf,
   deviationsOf,
   requestDatabaseDiagram,
   type DatabaseDeviation,
   type DatabaseSourceValue,
 } from './DatabaseSourceFields';
+import { setMigrationSource } from './dataMigrationSession';
 import { ApiError } from '../../shared/api/api-client';
 import { readPreferredInterface, writePreferredInterface } from '../../shared/services/storage/preferencesStorage';
 import { cancelAssistantOpenOnLoad, requestAssistantOpenOnLoad } from '../../shared/services/storage/assistantStorage';
@@ -180,7 +183,11 @@ export const ProjectHubDialog: React.FC<ProjectHubDialogProps> = ({ open, onOpen
   const [dbSource, setDbSource] = useState<DatabaseSourceValue>(DEFAULT_DATABASE_SOURCE);
   // The schema as read, shown with its deviations before the project is created.
   const [recordImportTrace, setRecordImportTrace] = useState(false);
-  const [dbRead, setDbRead] = useState<{ diagram: unknown; trace: unknown; deviations: DatabaseDeviation[] } | null>(null);
+  const [dbRead, setDbRead] = useState<{
+    diagram: unknown;
+    trace: unknown;
+    deviations: DatabaseDeviation[];
+  } | null>(null);
   const [sdmxSource, setSdmxSource] = useState<SdmxSourceValue>(DEFAULT_SDMX_SOURCE);
   const sdmxProviders = useSdmxProviders(step === 'spreadsheet' && dataSource === 'sdmx');
   const [isBusy, setIsBusy] = useState(false);
@@ -751,13 +758,18 @@ export const ProjectHubDialog: React.FC<ProjectHubDialogProps> = ({ open, onOpen
       name: dbSource.kind === 'ddl' ? dbSource.fileName ?? 'dump.sql' : undefined,
       importedAt: new Date().toISOString(),
       deviations: dbRead.deviations,
+      ...(migratesData(dbSource) ? { migrateData: true, migrateMode: dbSource.migrateMode ?? 'zip' } : {}),
       baseDiagram: (dbRead.diagram as { model?: Record<string, unknown> }).model,
     };
     await createProjectFromGeneratedDiagram(
       'database',
       async () => dbRead.diagram,
       { importFailed: 'project.hub.toasts.dbImportFailed' },
-      () => dispatch(setSourceImportThunk({ report, trace: recordImportTrace ? dbRead.trace : undefined })).unwrap(),
+      () => {
+        // The data stays in this tab's memory until the code is generated; it is never saved.
+        setMigrationSource(migratesData(dbSource) ? migrationSourceOf(dbSource) : null);
+        return dispatch(setSourceImportThunk({ report, trace: recordImportTrace ? dbRead.trace : undefined })).unwrap();
+      },
     );
   };
 

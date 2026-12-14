@@ -976,6 +976,72 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/besser_api/reverse/migrate-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Db Migrate Data Endpoint
+         * @description Copies the rows of a live source database into a target database whose schema was generated from the
+         *     reviewed model (one-off, in one transaction: a failure writes nothing). Tables and columns are matched by name.
+         *     What cannot be carried over exactly is a ``warnings`` entry, not a failure; a target table that already holds
+         *     rows is skipped. Off unless the server allows live database access (``BESSER_DB_IMPORT_ALLOW_LIVE``).
+         */
+        post: operations["db_migrate_data_endpoint_besser_api_reverse_migrate_data_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/besser_api/reverse/export-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Db Export Data Endpoint
+         * @description The data of an imported database as a ZIP for the generated application: ``data/seed.db`` (a ready SQLite
+         *     database) or ``data/seed.sql`` (INSERT statements for MySQL / PostgreSQL), written for the schema the SQL
+         *     generator makes from the class diagram, plus ``data/README.txt``. Nothing of the data is kept. The number of
+         *     values that did not carry over is in the ``X-Data-Warnings`` header and named in the README.
+         */
+        post: operations["db_export_data_endpoint_besser_api_reverse_export_data_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/besser_api/reverse/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Db Capabilities Endpoint
+         * @description What this server lets the editor do with live databases: the editor hides the data-copy button when off.
+         */
+        get: operations["db_capabilities_endpoint_besser_api_reverse_capabilities_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/besser_api/kg/config": {
         parameters: {
             query?: never;
@@ -2504,6 +2570,88 @@ export interface components {
             branch: string;
         };
         /**
+         * DbDataExportRequest
+         * @description The data of an imported database as a seed for the application generated from the reviewed class diagram.
+         */
+        DbDataExportRequest: {
+            /**
+             * Kind
+             * @description live: source is a database URL; ddl: the data is INSERTs
+             * @enum {string}
+             */
+            kind: "live" | "ddl";
+            /**
+             * Source
+             * Format: password
+             * @description The database URL, or the SQL text whose INSERT statements are loaded
+             */
+            source: string;
+            /**
+             * Dialect
+             * @description Dialect of the SQL text (kind=ddl)
+             * @default mysql
+             * @enum {string}
+             */
+            dialect: "mysql" | "sqlite" | "postgresql";
+            /**
+             * Diagram
+             * @description The class diagram the application is generated from
+             */
+            diagram: {
+                [key: string]: unknown;
+            };
+            /**
+             * Title
+             * @default Model
+             */
+            title: string;
+            /**
+             * Targetdialect
+             * @description sqlite: a ready seed.db; mysql / postgresql: seed.sql of INSERT statements
+             * @default sqlite
+             * @enum {string}
+             */
+            targetDialect: "mysql" | "sqlite" | "postgresql";
+        };
+        /**
+         * DbDataMigrationRequest
+         * @description Copy the rows of one live database into another whose schema was generated from the reviewed model.
+         */
+        DbDataMigrationRequest: {
+            /**
+             * Source
+             * Format: password
+             * @description URL of the database to read, such as mysql+pymysql://user:pw@host/db
+             */
+            source: string;
+            /**
+             * Target
+             * Format: password
+             * @description URL of the database to fill, e.g. postgresql+psycopg2://user:pw@host/db; its tables must exist and be empty
+             */
+            target: string;
+        };
+        /**
+         * DbDataMigrationResponse
+         * @description The outcome of a data migration: per-table counts and every warning (nothing is rejected silently).
+         */
+        DbDataMigrationResponse: {
+            /**
+             * Ok
+             * @description Nothing failed and every table has as many rows in the target as in the source
+             */
+            ok: boolean;
+            /** Tables */
+            tables: components["schemas"]["DbTableCopy"][];
+            /** Warnings */
+            warnings: string[];
+            /**
+             * Error
+             * @description Set when the copy was rolled back; nothing was written
+             */
+            error?: string | null;
+        };
+        /**
          * DbImportRequest
          * @description Import a class diagram from the schema of a database or of a ``.sql`` dump.
          */
@@ -2681,6 +2829,22 @@ export interface components {
              * @default
              */
             migration: string;
+        };
+        /**
+         * DbTableCopy
+         * @description What happened to one table.
+         */
+        DbTableCopy: {
+            /** Table */
+            table: string;
+            /** Rowssource */
+            rowsSource: number;
+            /** Rowscopied */
+            rowsCopied: number;
+            /** Rowstarget */
+            rowsTarget: number;
+            /** Skipped */
+            skipped?: string | null;
         };
         /**
          * DeployToGitHubResponse
@@ -6113,6 +6277,92 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    db_migrate_data_endpoint_besser_api_reverse_migrate_data_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DbDataMigrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DbDataMigrationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    db_export_data_endpoint_besser_api_reverse_export_data_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DbDataExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    db_capabilities_endpoint_besser_api_reverse_capabilities_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

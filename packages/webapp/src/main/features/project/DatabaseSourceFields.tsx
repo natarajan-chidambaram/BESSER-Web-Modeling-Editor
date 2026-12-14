@@ -2,11 +2,13 @@ import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
+import { Checkbox } from '@/components/ui/checkbox';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/ui/form-field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { ApiError } from '../../shared/api/api-client';
 import { dbResync, dbToDomainModel } from '../../shared/api/reverse';
+import type { MigrationSource } from './dataMigrationSession';
 import type { components } from '../../shared/api/generated/besser-openapi';
 import type { DeviationLimit, SourceImportDeviation } from '../../shared/types/project';
 
@@ -24,7 +26,30 @@ export interface DatabaseSourceValue {
   source: string;
   /** The name of the uploaded `.sql` file (what the trace records), absent when the SQL was pasted. */
   fileName?: string;
+  /** Migrate the data once the application is generated (the editor shows only a sample of it). */
+  migrateData?: boolean;
+  /** Where the data goes: into the generated ZIP (default), or straight into another database (live source only). */
+  migrateMode?: 'zip' | 'url';
+  /** A separate `.sql` file of INSERT statements, for a dump that holds only the schema. */
+  data?: string;
+  dataFileName?: string;
 }
+
+const INSERT_STATEMENT = /\binsert\s+into\b/i;
+
+/** Whether there is data to migrate: a live database always, a dump when it holds INSERTs or a data file came with it. */
+export const hasMigratableData = (value: DatabaseSourceValue): boolean =>
+  value.kind === 'live' || Boolean(value.data) || INSERT_STATEMENT.test(value.source);
+
+/** What the data is read from when the application is generated: the database, or the INSERTs of the dump or data file. */
+export const migrationSourceOf = (value: DatabaseSourceValue): MigrationSource => ({
+  kind: value.kind,
+  dialect: value.dialect,
+  source: (value.kind === 'ddl' && value.data ? value.data : value.source).trim(),
+});
+
+/** The migrate choice as it applies: switched on and with data to migrate. */
+export const migratesData = (value: DatabaseSourceValue): boolean => Boolean(value.migrateData) && hasMigratableData(value);
 
 export const DEFAULT_DATABASE_SOURCE: DatabaseSourceValue = { kind: 'ddl', dialect: 'mysql', source: '' };
 
@@ -33,6 +58,9 @@ const DUMP_NAME = 'dump.sql';
 /** What the backend reads of a dump (`MAX_DUMP_CHARS`); a bigger file is refused here, with the way out. */
 const MAX_DUMP_MB = 5;
 const MAX_DUMP_BYTES = MAX_DUMP_MB * 1_000_000;
+/** What the backend reads of a data file (`MAX_DATA_CHARS`). */
+const MAX_DATA_MB = 20;
+const MAX_DATA_BYTES = MAX_DATA_MB * 1_000_000;
 const MAX_NAME_CHARS = 200;
 
 /**
@@ -103,6 +131,7 @@ export const DatabaseSourceFields: React.FC<DatabaseSourceFieldsProps> = ({ valu
   const { t } = useTranslation();
   const isLive = value.kind === 'live';
   const fileInput = useRef<HTMLInputElement>(null);
+  const dataInput = useRef<HTMLInputElement>(null);
   const [fileError, setFileError] = useState<string | null>(null);
 
   const loadFile = async (file: File) => {
@@ -118,6 +147,20 @@ export const DatabaseSourceFields: React.FC<DatabaseSourceFieldsProps> = ({ valu
     }
   };
 
+  const loadDataFile = async (file: File) => {
+    setFileError(null);
+    if (file.size > MAX_DATA_BYTES) {
+      setFileError(t('project.hub.spreadsheet.dbDataTooBig', { limit: MAX_DATA_MB }));
+      return;
+    }
+    try {
+      onChange({ ...value, data: decodeSqlFile(await file.arrayBuffer()), dataFileName: file.name });
+    } catch {
+      setFileError(t('project.hub.spreadsheet.dbFileUnreadable'));
+    }
+  };
+  const canMigrate = hasMigratableData(value);
+
   return (
     <div className="flex flex-col gap-4">
       <div role="radiogroup" aria-label={t('project.hub.spreadsheet.dbKind')} className="grid grid-cols-2 gap-2">
@@ -129,7 +172,7 @@ export const DatabaseSourceFields: React.FC<DatabaseSourceFieldsProps> = ({ valu
             size="sm"
             role="radio"
             aria-checked={value.kind === kind}
-            onClick={() => onChange({ ...value, kind, source: '', fileName: undefined })}
+            onClick={() => onChange({ ...value, kind, source: '', fileName: undefined, data: undefined, dataFileName: undefined })}
             disabled={disabled}
             data-testid={`db-kind-${kind}`}
           >
@@ -229,6 +272,83 @@ export const DatabaseSourceFields: React.FC<DatabaseSourceFieldsProps> = ({ valu
             </div>
           )}
         </FormField>
+      )}
+
+      {!isLive && (
+        <div className="flex flex-col gap-2">
+          <input
+            ref={dataInput}
+            type="file"
+            accept=".sql,.txt,text/plain"
+            className="hidden"
+            data-testid="db-data-file"
+            onChange={(event) => {
+              const file = event.target.files?.[0];
+              event.target.value = '';
+              if (file) void loadDataFile(file);
+            }}
+          />
+          {value.dataFileName ? (
+            <div className="flex items-center justify-between gap-2 rounded-lg border border-border/40 bg-background/80 px-3 py-2 text-xs">
+              <span className="font-mono" data-testid="db-data-file-name">
+                {t('project.hub.spreadsheet.dbFileLoaded', { name: value.dataFileName, kb: Math.ceil((value.data?.length ?? 0) / 1000) })}
+              </span>
+              <Button
+                type="button"
+                variant="ghost"
+                size="sm"
+                onClick={() => onChange({ ...value, data: undefined, dataFileName: undefined })}
+                disabled={disabled}
+              >
+                {t('project.hub.spreadsheet.dbFileRemove')}
+              </Button>
+            </div>
+          ) : (
+            <Button type="button" variant="outline" size="sm" onClick={() => dataInput.current?.click()} disabled={disabled}>
+              {t('project.hub.spreadsheet.dbDataChoose')}
+            </Button>
+          )}
+        </div>
+      )}
+
+      <label
+        htmlFor="db-migrate-data"
+        className="flex cursor-pointer items-start gap-3 rounded-lg border border-border/60 bg-muted/20 px-3 py-2.5"
+      >
+        <Checkbox
+          id="db-migrate-data"
+          className="mt-0.5"
+          checked={migratesData(value)}
+          disabled={disabled || !canMigrate}
+          onCheckedChange={(checked) => onChange({ ...value, migrateData: checked === true })}
+          data-testid="db-migrate-data"
+        />
+        <span className="min-w-0 text-sm">
+          {t('project.hub.spreadsheet.dbMigrateData')}
+          <span className="mt-0.5 block text-xs text-muted-foreground">
+            {t(canMigrate ? 'project.hub.spreadsheet.dbMigrateDataHint' : 'project.hub.spreadsheet.dbMigrateDataNeedsData')}
+          </span>
+        </span>
+      </label>
+
+      {isLive && migratesData(value) && (
+        <div role="radiogroup" aria-label={t('project.hub.spreadsheet.dbMigrateMode')} className="grid grid-cols-2 gap-2">
+          {(['zip', 'url'] as const).map((mode) => (
+            <Button
+              key={mode}
+              type="button"
+              variant={(value.migrateMode ?? 'zip') === mode ? 'default' : 'outline'}
+              size="sm"
+              role="radio"
+              aria-checked={(value.migrateMode ?? 'zip') === mode}
+              onClick={() => onChange({ ...value, migrateMode: mode })}
+              disabled={disabled}
+              data-testid={`db-migrate-mode-${mode}`}
+            >
+              {t(`project.hub.spreadsheet.dbMigrateMode_${mode}`)}
+            </Button>
+          ))}
+        </div>
       )}
     </div>
   );

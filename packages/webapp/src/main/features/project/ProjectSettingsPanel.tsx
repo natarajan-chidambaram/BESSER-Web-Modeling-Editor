@@ -28,6 +28,7 @@ import { validateProjectName } from '../../shared/utils/validation';
 import { useFieldValidation } from '../../shared/hooks/useFieldValidation';
 import { DIAGRAM_TYPE_BADGE } from '../../shared/constants/diagramTypeStyles';
 import { useAppDispatch } from '../../app/store/hooks';
+import { DataMigrationSettings } from './DataMigrationSettings';
 import { DatabaseDeviations } from './DatabaseSourceFields';
 import { ReSyncDialog } from './ReSyncDialog';
 import { applyPerspectivePresetThunk, setPerspectiveEnabledThunk } from '../../app/store/workspaceSlice';
@@ -298,6 +299,7 @@ export const ProjectSettingsPanel: React.FC = () => {
                       <ReSyncDialog project={currentProject} open={resyncOpen} onOpenChange={setResyncOpen} />
                     </>
                   )}
+                  <DataMigrationSettings report={currentProject.sourceImport} />
                 </CardContent>
               </Card>
             )}

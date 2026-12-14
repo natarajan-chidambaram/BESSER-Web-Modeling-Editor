@@ -9,6 +9,9 @@ type DbImportRequest = components['schemas']['DbImportRequest'];
 type DbImportResponse = components['schemas']['DbImportResponse'];
 type DbResyncRequest = components['schemas']['DbResyncRequest'];
 type DbResyncResponse = components['schemas']['DbResyncResponse'];
+type DbDataMigrationRequest = components['schemas']['DbDataMigrationRequest'];
+type DbDataExportRequest = components['schemas']['DbDataExportRequest'];
+type DbDataMigrationResponse = components['schemas']['DbDataMigrationResponse'];
 
 /** Reading a schema is quick; a live database may still be slow to answer. */
 const DB_IMPORT_TIMEOUT_MS = 120_000;
@@ -28,3 +31,27 @@ export const dbToDomainModel = (body: DbImportRequest) =>
  */
 export const dbResync = (body: DbResyncRequest) =>
   apiClient.post<DbResyncResponse>('/reverse/resync', body, { timeout: DB_IMPORT_TIMEOUT_MS });
+
+/** `GET /reverse/capabilities`: whether this server may open a database by URL (off on the public editor). */
+export const dbCapabilities = () => apiClient.get<{ liveDatabase: boolean }>('/reverse/capabilities');
+
+/** Copying rows can take long on a big database. */
+const DATA_MIGRATION_TIMEOUT_MS = 30 * 60_000;
+
+/**
+ * `POST /reverse/migrate-data`: the rows of a live source database copied once into a target database whose
+ * schema was generated from the model. One transaction (a failure writes nothing); what cannot be carried over
+ * exactly is a `warnings` entry; a target table that already holds rows is skipped.
+ */
+export const dbMigrateData = (body: DbDataMigrationRequest) =>
+  apiClient.post<DbDataMigrationResponse>('/reverse/migrate-data', body, { timeout: DATA_MIGRATION_TIMEOUT_MS });
+
+/** Reading and writing a whole database can take a while. */
+const DATA_EXPORT_TIMEOUT_MS = 600_000;
+
+/**
+ * `POST /reverse/export-data`: the imported data as a ZIP (`data/seed.db` or `data/seed.sql`, and a README) written for
+ * the schema generated from the class diagram. `X-Data-Warnings` counts the values that did not carry over.
+ */
+export const dbExportData = (body: DbDataExportRequest) =>
+  apiClient.downloadBlob('/reverse/export-data', body, { timeout: DATA_EXPORT_TIMEOUT_MS });
