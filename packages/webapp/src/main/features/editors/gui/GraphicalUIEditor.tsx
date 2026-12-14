@@ -3,7 +3,7 @@ import { createPortal } from 'react-dom';
 import type { Editor } from 'grapesjs';
 import { AlertTriangle, Check, Loader2 } from 'lucide-react';
 import '../../../shared/styles/grapesjs-styles.css';
-import { getClassOptions, getAttributeOptionsByClassId, getDisplayAttribute, getEndsByClassId, getClassMetadata, getMethodsByClassId } from './diagram-helpers';
+import { getClassOptions, getAttributeOptionsByClassId, getDisplayAttribute, getEndsByClassId, getClassMetadata, getMethodsByClassId, generatedClassParts } from './diagram-helpers';
 import { GuiEmptyState, pluralize } from './GuiEmptyState';
 import { NavigationMapDialog } from './navigation/NavigationMapDialog';
 import { useAppDispatch } from '../../../app/store/hooks';
@@ -18,6 +18,17 @@ import { globalConfirm } from '../../../shared/services/confirm/globalConfirm';
 import { validateDiagram } from '../../../shared/services/validation/validateDiagram';
 import { markTextEditable } from '../../../shared/utils/markTextEditable';
 import { guiTraceRecorderOf } from './guiTraceRecording';
+import {
+  columnsOfClass,
+  generatedPageId,
+  GENERATED_CLASS_ATTR,
+  GENERATED_METHODS_ATTR,
+  GENERATED_NAV_ATTR,
+  methodsWithoutButton,
+  planGeneration,
+  reconcileColumns,
+} from './guiGeneration';
+import type { ExistingPage, TableColumn } from './guiGeneration';
 import i18n from '@/main/shared/i18n';
 import { track, trackFailure } from '../../../shared/services/analytics/events';
 import grapesjsLocaleLb from './i18n/grapesjsLocaleLb';
@@ -124,11 +135,11 @@ export const GraphicalUIEditor: React.FC = () => {
 
       const handleAssistantAutoGenerate = async () => {
         try {
-          const pagesCount = await autoGenerateGUIFromClassDiagram(editor);
-          track('editor_action', { editor: 'gui', action: 'generate_from_classes', pages_count: pagesCount, kind: 'assistant' });
+          const summary = await autoGenerateGUIFromClassDiagram(editor);
+          track('editor_action', { editor: 'gui', action: 'generate_from_classes', pages_count: summary.pagesCreated, kind: 'assistant' });
           editor.runCommand('notifications:add', {
             type: 'success',
-            message: `✓ ${i18n.t('editors.gui.guiGeneratedFromClass')}`,
+            message: `✓ ${generationMessage(summary)}`,
             group: 'Assistant Auto-Generate',
           });
           window.dispatchEvent(
@@ -1237,12 +1248,12 @@ function addAutoGenerateGUIButton(editor: Editor) {
         confirmBtn.onclick = async () => {
           modal.close();
           try {
-            const pagesCount = await autoGenerateGUIFromClassDiagram(editor);
-            track('editor_action', { editor: 'gui', action: 'generate_from_classes', pages_count: pagesCount, kind: 'manual' });
+            const summary = await autoGenerateGUIFromClassDiagram(editor);
+            track('editor_action', { editor: 'gui', action: 'generate_from_classes', pages_count: summary.pagesCreated, kind: 'manual' });
             // Show success notification using GrapesJS notification system
             editor.runCommand('notifications:add', {
               type: 'success',
-              message: `✓ ${i18n.t('editors.gui.guiGeneratedSuccess')}`,
+              message: `✓ ${generationMessage(summary)}`,
               group: 'Auto-Generate'
             });
           } catch (error) {
@@ -1289,9 +1300,9 @@ const generationFailureReason = (error: unknown): string =>
 
 /**
  * Auto-generate GUI pages and components from the class diagram.
- * Resolves to the number of pages created.
+ * Resolves to what the run did.
  */
-async function autoGenerateGUIFromClassDiagram(editor: Editor): Promise<number> {
+async function autoGenerateGUIFromClassDiagram(editor: Editor): Promise<GenerationSummary> {
   // Get class diagram model for validation
   const project = ProjectStorageRepository.getCurrentProject();
   if (!project) {
@@ -1346,59 +1357,54 @@ async function autoGenerateGUIFromClassDiagram(editor: Editor): Promise<number> 
     throw new Error(i18n.t('editors.gui.noClassesFound'));
   }
 
-  // From clearing the pages to the last save, the GUI generator's saves are one run in the project trace.
+  const pages = editor.Pages;
+  const existingPages: any[] = pages?.getAll() ?? [];
+  const plan = planGeneration(existingPages.map(describeExistingPage), classes.map((c: any) => c.value as string));
+  const originalPage = pages.getSelected?.();
+  const summary: GenerationSummary = { pagesCreated: 0, homeBuilt: false, columnsAdded: [], columnsUpdated: [], columnsStale: [], buttonsAdded: 0 };
+
+  // From the first page built to the last save, the GUI generator's saves are one run in the project trace.
   const traceRecorder = guiTraceRecorderOf(editor);
   traceRecorder.beginDerivation();
   try {
-    // Clear all existing pages
-    const pages = editor.Pages;
-    if (pages) {
-      const existingPages = pages.getAll();
-      existingPages.forEach((page: any) => {
-        pages.remove(page);
-      });
-    }
-
-    // Create all pages and force render each one to ensure proper styling
+    // A class without a page gets one. On the generated page of every other class, only what the class diagram
+    // added or changed is touched (see updateGeneratedPage); pages the user built are left as they are.
     const createdPages: any[] = [];
-
-    classes.forEach((classOption: any, index: number) => {
+    // The editor's first page starts empty: the generated app opens on it, so it gets the navigation to the classes.
+    const firstPage = existingPages[0];
+    const homePage = firstPage && !describeExistingPage(firstPage).classId
+      && firstPage.getMainComponent?.()?.components?.()?.length === 0 ? firstPage : undefined;
+    if (homePage) {
+      pages.select(homePage);
+      buildHomePage(homePage, classes);
+      summary.homeBuilt = true;
+    }
+    classes.forEach((classOption: any) => {
+      const classId: string = classOption.value;
+      if (!plan.create.includes(classId)) return;
       const className = classOption.label;
-      const classId = classOption.value;
       const pageName = className.toLowerCase().replace(/\s+/g, '-');
-      const pageRoute = `/${pageName}`;
-
-      // Get class metadata (attributes and methods)
-      const classMetadata = getClassMetadata(classId);
-      const methods = getMethodsByClassId(classId);
-
-      // Create the page with route_path
-      const page = pages.add({
-        id: `page-${pageName}-${index}`,
-        name: className,
-      });
-
-      // Set the route_path on the page
+      const page = pages.add({ id: generatedPageId(classId), name: className });
       if (page) {
-        page.set('route_path', pageRoute);
+        page.set('name', className);
+        page.set('route_path', `/${pageName}`);
       }
-
-      // Store created page
-      createdPages.push({ page, className, classId, classMetadata, methods, index });
+      createdPages.push({
+        page, className, classId, classMetadata: getClassMetadata(classId), methods: getMethodsByClassId(classId),
+      });
     });
 
     // Process each page sequentially with delays to ensure GrapesJS renders each one
     // This ensures all pages get proper IDs and normalized styles
     const processPages = async () => {
       const initializations: Promise<void>[] = [];
-      for (let i = 0; i < createdPages.length; i++) {
-        const { page, className, classId, classMetadata, methods, index } = createdPages[i];
-
+      for (const { page, className, classId, classMetadata, methods } of createdPages) {
         // Select the page to force GrapesJS to render it
         pages.select(page);
 
         // Build the page components
-        initializations.push(buildPageComponents(editor, page, className, classId, classMetadata, methods, classes, index));
+        initializations.push(buildPageComponents(editor, page, className, classId, classMetadata, methods, classes));
+        summary.pagesCreated += 1;
 
         // Wait for GrapesJS to process the page (render and assign IDs)
         await new Promise(resolve => setTimeout(resolve, 150));
@@ -1407,27 +1413,287 @@ async function autoGenerateGUIFromClassDiagram(editor: Editor): Promise<number> 
         editor.refresh();
       }
 
+      const newClasses = classes.filter((c: any) => plan.create.includes(c.value));
+      // A page that has the generated navigation and was not built just now gets a link to each class created now.
+      for (const page of existingPages) {
+        if (page !== homePage) appendNavLinks(page, newClasses);
+      }
+      for (const classId of plan.update) {
+        const page = existingPages.find((p) => describeExistingPage(p).classId === classId);
+        if (!page) continue;
+        pages.select(page);
+        const changes = await updateGeneratedPage(editor, page, classId);
+        summary.columnsAdded.push(...changes.added.map((f) => `${classId}.${f}`));
+        summary.columnsUpdated.push(...changes.updated.map((f) => `${classId}.${f}`));
+        summary.columnsStale.push(...changes.stale.map((f) => `${classId}.${f}`));
+        summary.buttonsAdded += changes.buttons;
+      }
+
       // Every page's components are initialized before the GUI is saved and recorded.
       await Promise.all(initializations);
 
-      // Return to the first page after all pages are processed
-      if (createdPages.length > 0) {
-        pages.select(createdPages[0].page);
-      }
+      const changed = summary.homeBuilt || summary.pagesCreated + summary.columnsAdded.length
+        + summary.columnsUpdated.length + summary.buttonsAdded + newClasses.length > 0;
+      if (!changed) return;
+      // Back on the first page built, or on the page the user was on.
+      pages.select(createdPages[0]?.page ?? homePage ?? originalPage);
 
       await new Promise(resolve => setTimeout(resolve, 120));
       await editor.store();
-
-      // Auto-generate replaced every page: the undo history behind it mixes
-      // the old and new documents. Reset it so Ctrl+Z can't corrupt the result.
+      // Pages were built: the undo history behind them mixes the old and new documents.
+      // Reset it so Ctrl+Z can't corrupt the result.
       editor.UndoManager?.clear?.();
     };
 
     await processPages();
-    return createdPages.length;
+    if (summary.columnsStale.length > 0) {
+      console.warn('[Auto-Generate] Columns kept although their attribute is no longer in the class:', summary.columnsStale);
+    }
+    return summary;
   } finally {
     traceRecorder.endDerivation();
   }
+}
+
+/** The message for what a run did: nothing, or what it added, and the columns it kept although their attribute is gone. */
+function generationMessage(summary: GenerationSummary): string {
+  const columns = summary.columnsAdded.length + summary.columnsUpdated.length;
+  const stale = summary.columnsStale.length > 0
+    ? ` ${i18n.t('editors.gui.guiColumnsKept', { columns: summary.columnsStale.join(', ') })}`
+    : '';
+  if (!summary.homeBuilt && summary.pagesCreated + columns + summary.buttonsAdded === 0) return `${i18n.t('editors.gui.guiUpToDate')}${stale}`;
+  return `${i18n.t('editors.gui.guiGeneratedSummary', { pages: summary.pagesCreated, columns, buttons: summary.buttonsAdded })}${stale}`;
+}
+
+/** What a run of "Generate GUI from classes" did, for the message the user gets. */
+export interface GenerationSummary {
+  pagesCreated: number;
+  /** The empty first page was given the navigation to the classes. */
+  homeBuilt: boolean;
+  columnsAdded: string[];
+  columnsUpdated: string[];
+  /** Generated columns whose attribute is no longer in the class: kept, not deleted. */
+  columnsStale: string[];
+  buttonsAdded: number;
+}
+
+/** What generation needs to know of a page in the editor: the class it was generated from, if it was. */
+function describeExistingPage(page: any): ExistingPage {
+  const marked = findComponents(page.getMainComponent?.(), (c) => attributeOf(c, GENERATED_CLASS_ATTR) !== undefined)[0];
+  return {
+    pageId: page.getId?.() ?? page.id,
+    classId: attributeOf(marked, GENERATED_CLASS_ATTR),
+  };
+}
+
+const attributeOf = (component: any, name: string): any => component?.getAttributes?.()?.[name];
+
+/**
+ * The components under `root` (itself included) that match. It walks the component tree: GrapesJS' own `find` reads
+ * the DOM, which exists only for the page on screen, so it finds nothing on the other pages.
+ */
+function findComponents(root: any, matches: (component: any) => boolean): any[] {
+  const found: any[] = [];
+  const walk = (component: any) => {
+    if (matches(component)) found.push(component);
+    component.components?.().forEach(walk);
+  };
+  if (root) walk(root);
+  return found;
+}
+
+/** The columns of a table component, as an array whichever way they were stored. */
+function readTableColumns(table: any): TableColumn[] {
+  const value = table.getAttributes?.()['columns'] ?? table.get('columns');
+  if (Array.isArray(value)) return JSON.parse(JSON.stringify(value));
+  if (typeof value === 'string' && value.trim().startsWith('[')) {
+    try {
+      return JSON.parse(value);
+    } catch {
+      return [];
+    }
+  }
+  return [];
+}
+
+/**
+ * Bring a generated page up to date with its class: a column is added for an attribute or association end the table
+ * lacks, a column the generator wrote is replaced when its class element changed, and a button is added for a method
+ * that has none. Nothing else on the page is touched, so the user's edits to other columns and components stay.
+ */
+async function updateGeneratedPage(editor: Editor, page: any, classId: string): Promise<{
+  added: string[]; updated: string[]; stale: string[]; buttons: number;
+}> {
+  const wrapper = page.getMainComponent();
+  const parts = generatedClassParts(classId);
+  const tableId = `table-${classId}`;
+  const changes = { added: [] as string[], updated: [] as string[], stale: [] as string[], buttons: 0 };
+
+  const table = findComponents(wrapper, (c) => attributeOf(c, 'id') === tableId)[0];
+  if (table) {
+    const result = reconcileColumns(readTableColumns(table), columnsOfClass(parts));
+    changes.stale = result.stale;
+    if (result.added.length > 0 || result.updated.length > 0) {
+      table.addAttributes({ columns: result.columns });
+      table.set('columns', result.columns);
+      changes.added = result.added;
+      changes.updated = result.updated;
+    }
+  } else {
+    console.warn(`[Auto-Generate] Table not found with id: ${tableId}; its columns were not updated`);
+  }
+
+  const buttons = findComponents(wrapper, (c) => c.get('type') === 'action-button');
+  const buttonMethods = buttons.map((b) => b.get('method') ?? b.getAttributes?.()['data-method']).filter(Boolean);
+  const missing = methodsWithoutButton(parts.methods, buttonMethods);
+  if (missing.length > 0) {
+    let container = findComponents(wrapper, (c) => attributeOf(c, GENERATED_METHODS_ATTR) !== undefined)[0];
+    if (!container) {
+      const main = findComponents(wrapper, (c) => attributeOf(c, GENERATED_CLASS_ATTR) !== undefined)[0];
+      container = main?.append(methodButtonsContainer([]))?.[0];
+    }
+    if (container) {
+      const added = missing.flatMap((m) => container.append(methodButtonComponent(m, classId, tableId)) as any[]);
+      changes.buttons = added.length;
+      await initializeMethodButtons(added);
+    }
+  }
+  return changes;
+}
+
+/** A navigation link to a class, as the generated pages show it. */
+function navLinkComponent(classLabel: string, active: boolean) {
+  return {
+    tagName: 'a',
+    type: 'link',
+    attributes: { href: `/${classLabel.toLowerCase()}` },
+    components: [{ type: 'textnode', content: classLabel }],
+    style: {
+      color: 'white',
+      'text-decoration': 'none',
+      padding: '10px 15px',
+      display: 'block',
+      background: active ? 'rgba(255,255,255,0.2)' : 'transparent',
+      'border-radius': '4px',
+      'margin-bottom': '5px',
+    },
+  };
+}
+
+/** Add a link per class to the navigation of a generated page that was kept. */
+function appendNavLinks(page: any, classOptions: any[]): void {
+  const nav = findComponents(page.getMainComponent?.(), (c) => attributeOf(c, GENERATED_NAV_ATTR) !== undefined)[0];
+  if (!nav) return;
+  for (const c of classOptions) nav.append(navLinkComponent(c.label, false));
+}
+
+/** The navigation panel of a generated page: the BESSER title and one link per class. */
+function navigationPanel(navLinksComponents: any[]) {
+  return {
+    tagName: 'nav',
+    style: {
+      width: '250px',
+      background: 'linear-gradient(135deg, #4b3c82 0%, #5a3d91 100%)',
+      color: 'white',
+      padding: '20px',
+      'overflow-y': 'auto',
+      display: 'flex',
+      'flex-direction': 'column',
+    },
+    components: [
+      // BESSER Title
+      {
+        tagName: 'h2',
+        type: 'text',
+        components: [{ type: 'textnode', content: 'BESSER' }],
+        style: {
+          'margin-top': '0',
+          'font-size': '24px',
+          'margin-bottom': '30px',
+          'font-weight': 'bold',
+        }
+      },
+      // Navigation links container
+      {
+        tagName: 'div',
+        attributes: { [GENERATED_NAV_ATTR]: 'true' },
+        style: {
+          display: 'flex',
+          'flex-direction': 'column',
+          flex: '1',
+        },
+        components: navLinksComponents,
+      },
+      // Copyright footer
+      {
+        tagName: 'div',
+        type: 'text',
+        components: [{ type: 'textnode', content: '© 2026 BESSER. All rights reserved.' }],
+        style: {
+          'margin-top': 'auto',
+          'padding-top': '20px',
+          'border-top': '1px solid rgba(255,255,255,0.2)',
+          'font-size': '11px',
+          opacity: '0.8',
+          'text-align': 'center',
+        }
+      }
+    ]
+  };
+}
+
+/**
+ * Fill an empty first page (the editor's "Home") with the navigation panel and an empty content area, so the
+ * generated app opens on a page that leads to every class.
+ */
+function buildHomePage(page: any, allClasses: any[]): void {
+  page.getMainComponent().append({
+    tagName: 'div',
+    style: { display: 'flex', height: '100vh', 'font-family': 'Arial, sans-serif' },
+    components: [
+      navigationPanel(allClasses.map((c) => navLinkComponent(c.label, false))),
+      { tagName: 'main', style: { flex: '1', padding: '40px', background: '#f5f5f5' } },
+    ],
+  });
+}
+
+/** A button that runs a method of the class on the rows of the page's table. */
+function methodButtonComponent(method: { id: string; name: string }, classId: string, tableId: string) {
+  return {
+    type: 'action-button',
+    attributes: {
+      class: 'action-button-component',
+      type: 'button',
+      'data-button-label': method.name,
+      'data-action-type': 'run-method',
+      'data-method-class': classId,
+      'data-method': method.id,
+      'data-instance-source': tableId,
+    },
+    // Set the traits as top-level properties (these will be read by the component's init)
+    'button-label': method.name,
+    'action-type': 'run-method',
+    'method-class': classId,
+    'method': method.id,
+    'instance-source': tableId,
+    'confirmation-required': false,
+    components: [{ type: 'textnode', content: method.name }],
+  };
+}
+
+/** The container of a generated page's method buttons, marked so a later run finds it. */
+function methodButtonsContainer(buttons: any[]) {
+  return {
+    tagName: 'div',
+    attributes: { [GENERATED_METHODS_ATTR]: 'true' },
+    style: {
+      'margin-top': '20px',
+      display: 'flex',
+      gap: '10px',
+      'flex-wrap': 'wrap',
+    },
+    components: buttons,
+  };
 }
 
 /**
@@ -1440,64 +1706,17 @@ function buildPageComponents(
   classId: string,
   classMetadata: any,
   methods: any[],
-  allClasses: any[],
-  pageCounter: number
+  allClasses: any[]
 ): Promise<void> {
   const wrapper = page.getMainComponent();
 
-  // Generate a unique table ID for this page using counter
-  const tableId = `table-${className.toLowerCase()}-${pageCounter}`;
+  // The table's id follows the class id, so a page built again keeps it
+  const tableId = `table-${classId}`;
 
   // Build navigation links
-  const navLinksComponents = allClasses.map(c => {
-    const isActive = c.label === className;
-    return {
-      tagName: 'a',
-      type: 'link',
-      attributes: { href: `/${c.label.toLowerCase()}` },
-      components: [{ type: 'textnode', content: c.label }],
-      style: {
-        color: 'white',
-        'text-decoration': 'none',
-        padding: '10px 15px',
-        display: 'block',
-        background: isActive ? 'rgba(255,255,255,0.2)' : 'transparent',
-        'border-radius': '4px',
-        'margin-bottom': '5px',
-      }
-    };
-  });
+  const navLinksComponents = allClasses.map(c => navLinkComponent(c.label, c.label === className));
 
-  // Create method buttons components
-  const methodButtonsComponents: any[] = [];
-  if (methods && methods.length > 0) {
-    methods.forEach((method, idx) => {
-
-      // Create action-button component with proper traits
-      const buttonComponent = {
-        type: 'action-button',
-        attributes: {
-          class: 'action-button-component',
-          type: 'button',
-          'data-button-label': method.name,
-          'data-action-type': 'run-method',
-          'data-method-class': classId,
-          'data-method': method.id,
-          'data-instance-source': tableId,
-        },
-        // Set the traits as top-level properties (these will be read by the component's init)
-        'button-label': method.name,
-        'action-type': 'run-method',
-        'method-class': classId,
-        'method': method.id,
-        'instance-source': tableId,
-        'confirmation-required': false,
-        components: [{ type: 'textnode', content: method.name }],
-      };
-
-      methodButtonsComponents.push(buttonComponent);
-    });
-  }
+  const methodButtonsComponents = (methods ?? []).map((method) => methodButtonComponent(method, classId, tableId));
 
   // Build the page structure
   const pageStructure = {
@@ -1508,60 +1727,11 @@ function buildPageComponents(
       'font-family': 'Arial, sans-serif',
     },
     components: [
-      // Left Navigation Panel
-      {
-        tagName: 'nav',
-        style: {
-          width: '250px',
-          background: 'linear-gradient(135deg, #4b3c82 0%, #5a3d91 100%)',
-          color: 'white',
-          padding: '20px',
-          'overflow-y': 'auto',
-          display: 'flex',
-          'flex-direction': 'column',
-        },
-        components: [
-          // BESSER Title
-          {
-            tagName: 'h2',
-            type: 'text',
-            components: [{ type: 'textnode', content: 'BESSER' }],
-            style: {
-              'margin-top': '0',
-              'font-size': '24px',
-              'margin-bottom': '30px',
-              'font-weight': 'bold',
-            }
-          },
-          // Navigation links container
-          {
-            tagName: 'div',
-            style: {
-              display: 'flex',
-              'flex-direction': 'column',
-              flex: '1',
-            },
-            components: navLinksComponents,
-          },
-          // Copyright footer
-          {
-            tagName: 'div',
-            type: 'text',
-            components: [{ type: 'textnode', content: '© 2026 BESSER. All rights reserved.' }],
-            style: {
-              'margin-top': 'auto',
-              'padding-top': '20px',
-              'border-top': '1px solid rgba(255,255,255,0.2)',
-              'font-size': '11px',
-              opacity: '0.8',
-              'text-align': 'center',
-            }
-          }
-        ]
-      },
+      navigationPanel(navLinksComponents),
       // Main Content Area
       {
         tagName: 'main',
+        attributes: { [GENERATED_CLASS_ATTR]: classId },
         style: {
           flex: '1',
           padding: '40px',
@@ -1593,37 +1763,8 @@ function buildPageComponents(
           },
           // Table component with proper traits and PRE-GENERATED columns
           (() => {
-            // Pre-generate columns from class metadata (same logic as in registerTableComponent)
-            const autoColumns: any[] = [];
-
-            // Add Field columns from class attributes
-            if (classMetadata?.attributes?.length) {
-              classMetadata.attributes.forEach((attr: any) => {
-                autoColumns.push({
-                  field: attr.name,
-                  label: attr.name.replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase()),
-                  columnType: 'field',
-                  _expanded: false,
-                });
-              });
-            }
-
-            // Add Lookup columns from class relationship ends
-            const classEnds = getEndsByClassId(classId);
-            if (classEnds?.length) {
-              classEnds.forEach((end: any) => {
-                const targetClassMetadata = getClassMetadata(end.value);
-                const firstAttribute = getDisplayAttribute(targetClassMetadata);
-                autoColumns.push({
-                  field: end.label || end.value,
-                  label: (end.label || end.value).replace(/_/g, ' ').replace(/\b\w/g, (l: string) => l.toUpperCase()),
-                  columnType: 'lookup',
-                  lookupEntity: end.value,
-                  lookupField: firstAttribute?.name || '',
-                  _expanded: false,
-                });
-              });
-            }
+            // Columns come from the class, each marked with the signature of its class element
+            const autoColumns = columnsOfClass(generatedClassParts(classId));
 
             const tableComponent = {
               type: 'table',
@@ -1654,16 +1795,7 @@ function buildPageComponents(
             return tableComponent;
           })(),
           // Method buttons container
-          ...(methodButtonsComponents.length > 0 ? [{
-            tagName: 'div',
-            style: {
-              'margin-top': '20px',
-              display: 'flex',
-              gap: '10px',
-              'flex-wrap': 'wrap',
-            },
-            components: methodButtonsComponents,
-          }] : [])
+          ...(methodButtonsComponents.length > 0 ? [methodButtonsContainer(methodButtonsComponents)] : [])
         ]
       }
     ]
@@ -1681,6 +1813,27 @@ function buildPageComponents(
 
 const wait = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
 
+/** Initialize method buttons once GrapesJS has rendered them, by setting their traits again. */
+async function initializeMethodButtons(buttons: any[]): Promise<void> {
+  await Promise.all(buttons.map(async (buttonComp: any, btnIdx: number) => {
+    const methodClass = buttonComp.get('method-class');
+    const methodId = buttonComp.get('method');
+    const instanceSource = buttonComp.get('instance-source');
+
+    // Force the button to re-initialize its traits
+    buttonComp.set('method-class', '');
+    await wait(50);
+    buttonComp.set('method-class', methodClass);
+    await wait(50);
+    if (methodId) buttonComp.set('method', methodId);
+    await wait(50);
+    if (instanceSource) {
+      buttonComp.set('instance-source', instanceSource);
+      console.log(`[Auto-Generate] Button ${btnIdx + 1} instance-source set to: ${instanceSource}`);
+    }
+  }));
+}
+
 /**
  * Initialize a generated page's table and method buttons once GrapesJS has rendered them, by setting their traits
  * again. Resolves when they are all set.
@@ -1693,7 +1846,7 @@ async function initializePageComponents(editor: Editor, page: any, classId: stri
     const pageWrapper = page.getMainComponent();
 
     // Find the table component by ID within this page
-    const tableComp = (pageWrapper?.find(`#${tableId}`) || [])[0];
+    const tableComp = (pageWrapper?.find(`[id="${tableId}"]`) || [])[0];
     if (!tableComp) {
       console.warn(`[Auto-Generate] Table not found with id: ${tableId}`);
       return;
@@ -1707,24 +1860,7 @@ async function initializePageComponents(editor: Editor, page: any, classId: stri
     await wait(100);
 
     // After the table is initialized, initialize the buttons
-    const buttons: any[] = pageWrapper?.find('.action-button-component') || [];
-    await Promise.all(buttons.map(async (buttonComp: any, btnIdx: number) => {
-      const methodClass = buttonComp.get('method-class');
-      const methodId = buttonComp.get('method');
-      const instanceSource = buttonComp.get('instance-source');
-
-      // Force the button to re-initialize its traits
-      buttonComp.set('method-class', '');
-      await wait(50);
-      buttonComp.set('method-class', methodClass);
-      await wait(50);
-      if (methodId) buttonComp.set('method', methodId);
-      await wait(50);
-      if (instanceSource) {
-        buttonComp.set('instance-source', instanceSource);
-        console.log(`[Auto-Generate] Button ${btnIdx + 1} instance-source set to: ${instanceSource}`);
-      }
-    }));
+    await initializeMethodButtons(pageWrapper?.find('.action-button-component') || []);
   } catch (e) {
     console.warn('[Auto-Generate] Could not trigger component initialization:', e);
   }

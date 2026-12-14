@@ -10,6 +10,8 @@ export type ElementOrigin = 'source' | 'manual';
 const LAYOUT_KEYS = new Set([
   'bounds', 'position', 'measured', 'width', 'height', 'path', 'direction',
   'exportedAt', 'lastUpdate', 'updatedAt', 'lastModified',
+  // React Flow's own state and routing on a node or an edge (v4 shape).
+  'selected', 'dragging', 'resizing', 'positionAbsolute', 'zIndex', 'sourceHandle', 'targetHandle', 'points',
 ]);
 
 /**
@@ -43,7 +45,46 @@ export const elementOriginOf = (
   return artifact?.type === 'ModelArtifact' && artifact.elementId ? origins?.get(artifact.elementId) : undefined;
 };
 
-const SECTIONS = ['elements', 'relationships'] as const;
+/** The rows of a v4 class node that are elements of their own: its attributes and methods (or an enumeration's literals). */
+const MEMBER_KEYS = ['attributes', 'methods'] as const;
+
+/**
+ * A v4 node holds its members in its data. Each member is an element of its own, so an edited attribute is the
+ * attribute's change and not the class's; the node keeps the ids of its members (one added or removed is its change).
+ */
+const addWithMembers = (byId: Map<string, unknown>, node: { id?: string; data?: Record<string, unknown> }) => {
+  const data = node.data;
+  if (!data || !MEMBER_KEYS.some((key) => Array.isArray(data[key]))) {
+    byId.set(node.id as string, node);
+    return;
+  }
+  const own: Record<string, unknown> = { ...data };
+  for (const key of MEMBER_KEYS) {
+    const rows = data[key];
+    if (!Array.isArray(rows)) continue;
+    own[key] = rows.map((row: { id?: string }) => row?.id ?? row);
+    for (const row of rows as { id?: string }[]) if (typeof row?.id === 'string') byId.set(row.id, row);
+  }
+  byId.set(node.id as string, { ...node, data: own });
+};
+
+/** The elements of a diagram by id: the v4 `nodes` and `edges` (arrays), or the v3 `elements` and `relationships` (records). */
+const elementsById = (diagram: Record<string, unknown>): Map<string, unknown> => {
+  const byId = new Map<string, unknown>();
+  for (const section of ['nodes', 'edges'] as const) {
+    const items = diagram[section];
+    if (Array.isArray(items)) {
+      for (const item of items as { id?: string }[]) if (typeof item?.id === 'string') addWithMembers(byId, item);
+    }
+  }
+  for (const section of ['elements', 'relationships'] as const) {
+    const items = diagram[section];
+    if (items && typeof items === 'object' && !Array.isArray(items)) {
+      for (const [id, item] of Object.entries(items as Record<string, unknown>)) byId.set(id, item);
+    }
+  }
+  return byId;
+};
 
 /** `source` for an element left as the import made it, `manual` for one the user added or edited. */
 export const elementOrigins = (
@@ -52,13 +93,9 @@ export const elementOrigins = (
 ): Map<string, ElementOrigin> => {
   const origins = new Map<string, ElementOrigin>();
   if (!base || !current) return origins;
-  for (const section of SECTIONS) {
-    const before = (base[section] ?? {}) as Record<string, unknown>;
-    const now = (current[section] ?? {}) as Record<string, unknown>;
-    for (const [id, element] of Object.entries(now)) {
-      const same = id in before && holds(before[id], element);
-      origins.set(id, same ? 'source' : 'manual');
-    }
+  const before = elementsById(base);
+  for (const [id, element] of elementsById(current)) {
+    origins.set(id, before.has(id) && holds(before.get(id), element) ? 'source' : 'manual');
   }
   return origins;
 };

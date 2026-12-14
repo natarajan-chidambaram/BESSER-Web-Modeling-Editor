@@ -2,7 +2,6 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useTranslation } from 'react-i18next';
 import type { SourceImportDeviation } from '../../shared/types/project';
-import { sourceDeviationMarks } from '../../shared/traceability/sourceDeviations';
 import type { TraceIndex } from '../../shared/traceability/traceQueries';
 import type { Lineage, LineageRow } from '../../shared/traceability/lineage';
 import { expandableIds, lineageLayout, lineageOf, pathTo, runOfSubjectId } from '../../shared/traceability/lineage';
@@ -10,6 +9,8 @@ import { WHOLE_PROJECT } from './LineageRootPicker';
 import { useToggleSet } from './components/toggleSet';
 import { LineageGraph } from './lineage/LineageGraph';
 import { LineageToolbar } from './lineage/LineageToolbar';
+import { SourceCodePanel } from './lineage/SourceCodePanel';
+import { hasSourceFragments, sourceViewOf } from '../../shared/traceability/sourceClasses';
 import type { LineageSelection } from './lineage/types';
 import type { ElementOrigin } from '../../shared/traceability/elementOrigins';
 import { EdgeDetail } from './lineage/details/EdgeDetail';
@@ -79,7 +80,7 @@ const LineageExplorer: React.FC<LineageExplorerProps> = ({
   index, projectLineage, root, onRootChange, onOpenElement, deviations, origins, fullScreen, setFullScreen, zoom, setZoom,
 }) => {
   const { t } = useTranslation();
-  const marks = useMemo(() => sourceDeviationMarks(index, deviations), [index, deviations]);
+  const hasSource = useMemo(() => hasSourceFragments(index), [index]);
   const [history, setHistory] = useState(false);
   // The whole project's current lineage is the page's; only another start or the history is computed here.
   const lineage = useMemo(
@@ -110,6 +111,8 @@ const LineageExplorer: React.FC<LineageExplorerProps> = ({
     (selection.kind === 'node' ? index.artifacts.has(selection.id) || runOfSubjectId(index, selection.id) !== undefined : selectedEdge !== undefined);
   const selected = shown ? selection : null;
   const selectedRun = selected?.kind === 'node' ? runOfSubjectId(index, selected.id) : undefined;
+  // The source code of a picked table (or of the table a picked class was read from) shows on the left.
+  const sourceView = useMemo(() => sourceViewOf(index, selected?.kind === 'node' ? selected.id : undefined), [index, selected]);
 
   if (lineage.edges.length === 0 && !root && !history) {
     return <p className="py-8 text-center text-sm text-muted-foreground">{t('traceability.lineage.empty')}</p>;
@@ -132,14 +135,14 @@ const LineageExplorer: React.FC<LineageExplorerProps> = ({
         fullScreen={fullScreen}
         onToggleFullScreen={() => setFullScreen((value) => !value)}
       />
-      <div className={`grid gap-4 lg:grid-cols-[minmax(0,1fr)_340px] ${fullScreen ? 'min-h-0 flex-1' : 'h-[68vh] min-h-[440px]'}`}>
+      <div className={`grid gap-4 ${hasSource ? 'lg:grid-cols-[320px_minmax(0,1fr)_340px]' : 'lg:grid-cols-[minmax(0,1fr)_340px]'} ${fullScreen ? 'min-h-0 flex-1' : 'h-[68vh] min-h-[440px]'}`}>
+        {hasSource && <SourceCodePanel view={sourceView} deviations={deviations} />}
         <LineageGraph
           index={index}
           layout={layout}
           root={root}
           selected={selected}
           zoom={zoom}
-          marks={marks}
           origins={origins}
           onSelectNode={selectNode}
           onSelectEdge={selectEdge}

@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, it } from 'vitest';
 import { diffGuiModel, guiBindings, isTracedComponent, pageSources } from '../guiModelDiff';
 import type { GuiComponentLike, GuiModelLike } from '../guiModelDiff';
+import { diffClassModel } from '../classModelDiff';
 import type { ClassModelLike } from '../classModelDiff';
 import { assoc, attr, classModel, cls, method } from './classModelFixtures';
 import { GUI_BINDING_RULE, GUI_GENERATOR_NAME, recordElementChanges } from '../traceRecorder';
@@ -182,6 +183,115 @@ describe('recording GUI edits', () => {
     const tableLinks = trace.traceLinks.filter((l) => nameOf(trace, l.targetId) === 'Table of Book');
     expect(tableLinks.length).toBeGreaterThan(0);
     expect(tableLinks.every((l) => l.operationId === run.id && outOfDate(index, l).length === 0)).toBe(true);
+  });
+});
+
+describe('incremental updates by the GUI generator', () => {
+  const derive = (trace: TraceFile, previous: GuiModelLike | undefined, next: GuiModelLike, classes: ClassModelLike, now: string) =>
+    recordElementChanges(trace, diffGuiModel(previous, next, classes), {
+      ...ctx, now, generatorName: GUI_GENERATOR_NAME,
+      bindings: new Map([...guiBindings(next, classes), ...pageSources(next, classes)]),
+    });
+  /** The user edits the class diagram (a session on it, with no bindings). */
+  const editClasses = (trace: TraceFile, before: ClassModelLike, after: ClassModelLike, now: string) =>
+    recordElementChanges(trace, diffClassModel(before, after), {
+      ...ctx, modelType: 'DomainModel', diagramId: 'cd', diagramTitle: 'Library', now, bindings: undefined, boundModel: undefined,
+    });
+  const withColumns = (columns: Array<Record<string, unknown>>): GuiModelLike => ({ pages: [page('p1', 'Book', [table('t1', { columns })])] });
+  const TITLE = { field: 'title', columnType: 'field' };
+  const ISBN = { field: 'isbn', columnType: 'field' };
+  /** "source->target" of every link that is out of date. */
+  const staleLinks = (trace: TraceFile) => {
+    const index = indexTrace(trace);
+    return trace.traceLinks.filter((l) => outOfDate(index, l).length > 0).map((l) => `${nameOf(trace, l.sourceId)}->${nameOf(trace, l.targetId)}`);
+  };
+  const LIBRARY_ISBN = classModel(
+    [cls('book', 'Book'), attr('title', 'book', 'title'), attr('pages', 'book', 'pages'), attr('isbn', 'book', 'isbn'), method('borrow', 'book', 'borrow'),
+      cls('author', 'Author'), attr('authorName', 'author', 'name')],
+    [assoc('writtenBy', 'book', 'author', { sourceRole: 'books', targetRole: 'author' })],
+  );
+  const T = (minute: number) => `2026-11-11T10:0${minute}:00.000Z`;
+
+  it('flags the page while the GUI is not regenerated after a class change', () => {
+    const trace = emptyTraceFile('p');
+    derive(trace, undefined, withColumns([TITLE]), LIBRARY, T(0));
+    expect(staleLinks(trace)).toEqual([]);
+    editClasses(trace, LIBRARY, LIBRARY_ISBN, T(1));
+    expect(staleLinks(trace)).toContain('Book->Book');
+  });
+
+  it('clears the class-to-page link once the generator updates the page with the new column', () => {
+    const trace = emptyTraceFile('p');
+    const first = withColumns([TITLE]);
+    derive(trace, undefined, first, LIBRARY, T(0));
+    editClasses(trace, LIBRARY, LIBRARY_ISBN, T(1));
+    derive(trace, first, withColumns([TITLE, ISBN]), LIBRARY_ISBN, T(2));
+    expect(staleLinks(trace)).toEqual([]);
+    // Only the new column is a new link; title's link was not remade.
+    const titleLink = trace.traceLinks.find((l) => nameOf(trace, l.sourceId) === 'title' && nameOf(trace, l.targetId) === 'title')!;
+    const pagesLink = trace.traceLinks.find((l) => nameOf(trace, l.sourceId) === 'isbn' && nameOf(trace, l.targetId) === 'isbn')!;
+    expect(titleLink.timestamp).toBe(T(0));
+    expect(pagesLink.timestamp).toBe(T(2));
+  });
+
+  it('keeps flagging what the update did not touch', () => {
+    const trace = emptyTraceFile('p');
+    const first = withColumns([TITLE]);
+    derive(trace, undefined, first, LIBRARY, T(0));
+    // The class changes where the page has no column for it; the generator leaves the GUI as it was.
+    editClasses(trace, LIBRARY, LIBRARY_ISBN, T(1));
+    derive(trace, first, first, LIBRARY_ISBN, T(2));
+    expect(staleLinks(trace)).toContain('Book->Book');
+  });
+
+  it('flags the page when the user edits it by hand after an update', () => {
+    const trace = emptyTraceFile('p');
+    const first = withColumns([TITLE]);
+    const second = withColumns([TITLE, ISBN]);
+    derive(trace, undefined, first, LIBRARY, T(0));
+    derive(trace, first, second, LIBRARY_ISBN, T(2));
+    expect(staleLinks(trace)).toEqual([]);
+    const edited: GuiModelLike = { pages: [page('p1', 'Book', [table('t1', { columns: [TITLE, ISBN], 'chart-title': 'Books' })])] };
+    recordElementChanges(trace, diffGuiModel(second, edited, LIBRARY_ISBN), { ...ctx, bindings: guiBindings(edited, LIBRARY_ISBN), now: T(3) });
+    expect(staleLinks(trace)).toContain('Book->Book');
+  });
+
+  it('flags the class-to-column link when the class attribute changes after the update', () => {
+    const trace = emptyTraceFile('p');
+    const columns = withColumns([TITLE, ISBN]);
+    derive(trace, undefined, columns, LIBRARY_ISBN, T(0));
+    expect(staleLinks(trace)).toEqual([]);
+    const retyped = classModel(
+      [cls('book', 'Book'), attr('title', 'book', 'title'), attr('isbn', 'book', 'isbn13'), method('borrow', 'book', 'borrow'),
+        cls('author', 'Author'), attr('authorName', 'author', 'name')],
+      [assoc('writtenBy', 'book', 'author', { sourceRole: 'books', targetRole: 'author' })],
+    );
+    editClasses(trace, LIBRARY_ISBN, retyped, T(1));
+    expect(staleLinks(trace)).toEqual(expect.arrayContaining(['isbn13->isbn']));
+    expect(staleLinks(trace)).not.toContain('title->title');
+  });
+});
+
+describe('a renamed class attribute', () => {
+  it('leaves no link out of date once the generator renames its column in place', () => {
+    const trace = emptyTraceFile('p');
+    const run = (prev: GuiModelLike | undefined, next: GuiModelLike, classes: ClassModelLike, now: string) =>
+      recordElementChanges(trace, diffGuiModel(prev, next, classes), {
+        ...ctx, now, generatorName: GUI_GENERATOR_NAME, bindings: new Map([...guiBindings(next, classes), ...pageSources(next, classes)]),
+      });
+    const cols = (...f: string[]): GuiModelLike => ({ pages: [page('p1', 'Book', [table('t1', { columns: f.map((x) => ({ field: x, columnType: 'field' })) })])] });
+    const before = classModel([cls('book', 'Book'), attr('title', 'book', 'title')], []);
+    const renamed = classModel([cls('book', 'Book'), attr('title', 'book', 'titleText')], []);
+    run(undefined, cols('title'), before, '2026-11-11T10:00:00.000Z');
+    recordElementChanges(trace, diffClassModel(before, renamed), {
+      ...ctx, modelType: 'DomainModel', diagramId: 'cd', diagramTitle: 'Library', now: '2026-11-11T10:01:00.000Z', bindings: undefined, boundModel: undefined,
+    });
+    const index = indexTrace(trace);
+    expect(trace.traceLinks.filter((l) => outOfDate(index, l).length > 0).map((l) => nameOf(trace, l.targetId))).toEqual(['Book', 'Table of Book', 'title']); // not regenerated yet
+    run(cols('title'), cols('titleText'), renamed, '2026-11-11T10:02:00.000Z');
+    const after = indexTrace(trace);
+    expect(trace.traceLinks.filter((l) => outOfDate(after, l).length > 0)).toEqual([]);
+    expect(trace.traceLinks.map((l) => `${nameOf(trace, l.sourceId)}->${nameOf(trace, l.targetId)}`)).toContain('titleText->titleText');
   });
 });
 

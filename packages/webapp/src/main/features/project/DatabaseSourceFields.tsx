@@ -1,7 +1,7 @@
 import React, { useRef, useState } from 'react';
 import { useTranslation } from 'react-i18next';
 import { Button } from '@/components/ui/button';
-import { SecretInput } from '@/components/ui/secret-input';
+import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { FormField } from '@/components/ui/form-field';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
@@ -164,7 +164,7 @@ export const DatabaseSourceFields: React.FC<DatabaseSourceFieldsProps> = ({ valu
           helperText={t('project.hub.spreadsheet.dbUrlHint')}
           required
         >
-          <SecretInput
+          <Input
             id="db-source"
             name="db-source"
             autoComplete="off"

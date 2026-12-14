@@ -1,4 +1,5 @@
 import { ProjectStorageRepository } from '../../../shared/services/storage/ProjectStorageRepository';
+import type { GeneratedClassParts } from './guiGeneration';
 import { isUMLModel, getActiveDiagram, getReferencedDiagram } from '../../../shared/types/project';
 import { ClassMetadata, AttributeMetadata, isNumericType, isStringType } from './utils/classBindingHelpers';
 import i18n from '@/main/shared/i18n';
@@ -619,4 +620,16 @@ export function getTableOptions(editor: any): { value: string; label: string }[]
   }
   
   return options;
+}
+
+/** The parts of a class that "Generate GUI from classes" builds its page from. */
+export function generatedClassParts(classId: string): GeneratedClassParts {
+  return {
+    attributes: (getClassMetadata(classId)?.attributes ?? []).map((a) => ({ id: a.id, name: a.name, type: a.type })),
+    methods: getMethodsByClassId(classId).map((m) => ({ id: m.id, name: m.name })),
+    ends: getEndsByClassId(classId).map((e) => ({
+      ...e,
+      displayField: getDisplayAttribute(getClassMetadata(e.value))?.name,
+    })),
+  };
 }

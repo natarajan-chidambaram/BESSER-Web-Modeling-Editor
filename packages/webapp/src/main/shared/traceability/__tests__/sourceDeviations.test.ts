@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { indexTrace } from '../traceQueries';
-import { isRecoverySource, sourceDeviationMarks } from '../sourceDeviations';
-import type { SourceImportDeviation } from '../../types/project';
+import { isRecoverySource } from '../sourceDeviations';
 import type { TraceFile } from '../../types/traceability';
 
 const T = '2026-01-01T00:00:00.000Z';
@@ -32,34 +31,11 @@ const trace = {
   }),
 } as unknown as TraceFile;
 
-const deviation = (object: string, line: number | null): SourceImportDeviation => ({ code: 'x', message: 'm', object, line, limit: 'model' });
-
-describe('sourceDeviationMarks', () => {
+describe('isRecoverySource', () => {
   const index = indexTrace(trace);
 
   it('knows which artifact a model was recovered from', () => {
     expect(isRecoverySource(index, index.artifacts.get('file')!)).toBe(true);
     expect(isRecoverySource(index, index.artifacts.get('table')!)).toBe(false);
-  });
-
-  it('marks the narrowest linked fragment holding the line, and counts it in the rows above', () => {
-    const marks = sourceDeviationMarks(index, [deviation('customer.email', 6), deviation('customer', 5)]);
-    expect(marks.byFragment.get('column')).toHaveLength(1);
-    expect(marks.byFragment.get('table')).toHaveLength(1);
-    expect(marks.below.get('table')).toBe(2);
-    expect(marks.below.get('file')).toBe(2);
-    expect(marks.unmapped.size).toBe(0);
-  });
-
-  it('lists a line with no linked fragment, or no line, apart under its file', () => {
-    // Line 9 is an index: read, but linked to no element. Line 30 is outside every fragment.
-    const marks = sourceDeviationMarks(index, [deviation('customer.idx', 9), deviation('v', 30), deviation('live', null)]);
-    expect(marks.unmapped.get('file')).toHaveLength(3);
-    expect(marks.byFragment.size).toBe(0);
-    expect(marks.below.get('file')).toBe(3);
-  });
-
-  it('marks nothing without deviations', () => {
-    expect(sourceDeviationMarks(index, []).below.size).toBe(0);
   });
 });

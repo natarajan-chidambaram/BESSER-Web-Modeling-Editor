@@ -38,4 +38,43 @@ describe('elementOrigins', () => {
   it('has no origins for a project that was not imported', () => {
     expect(elementOrigins(undefined, base).size).toBe(0);
   });
+
+  describe('the v4 shape (nodes and edges)', () => {
+    const v4 = {
+      version: '4.0.0',
+      nodes: [
+        { id: 'db:table:tag', type: 'class', position: { x: 0, y: 0 }, data: { name: 'tag' } },
+        { id: 'db:table:order', type: 'class', position: { x: 5, y: 5 }, data: { name: 'order' } },
+      ],
+      edges: [{ id: 'db:fk:order:c', source: 'a', target: 'b', data: { name: 'c', points: [1] } }],
+    };
+
+    it('marks a moved or selected node as source and an edited or drawn one as manual', () => {
+      const current = structuredClone(v4);
+      Object.assign(current.nodes[0], { position: { x: 99, y: 9 }, selected: true, measured: { width: 1, height: 1 } });
+      current.nodes[1].data.name = 'purchase';
+      current.nodes.push({ id: 'abc-123', type: 'class', position: { x: 0, y: 0 }, data: { name: 'Note' } });
+      const origins = elementOrigins(v4, current);
+      expect(origins.get('db:table:tag')).toBe('source');
+      expect(origins.get('db:table:order')).toBe('manual');
+      expect(origins.get('abc-123')).toBe('manual');
+      expect(origins.get('db:fk:order:c')).toBe('source');
+    });
+
+    it('puts an edited attribute on the attribute, not on its class', () => {
+      const withMembers = {
+        version: '4.0.0',
+        nodes: [{ id: 'db:table:product', type: 'class', data: { name: 'product', attributes: [{ id: 'db:column:product:region', name: 'region' }, { id: 'db:column:product:sku', name: 'sku' }] } }],
+        edges: [],
+      };
+      const current = structuredClone(withMembers);
+      current.nodes[0].data.attributes[0].name = 'location';
+      const origins = elementOrigins(withMembers, current);
+      expect(origins.get('db:column:product:region')).toBe('manual');
+      expect(origins.get('db:column:product:sku')).toBe('source');
+      expect(origins.get('db:table:product')).toBe('source');
+      current.nodes[0].data.attributes.push({ id: 'abc', name: 'extra' });
+      expect(elementOrigins(withMembers, current).get('db:table:product')).toBe('manual');
+    });
+  });
 });
