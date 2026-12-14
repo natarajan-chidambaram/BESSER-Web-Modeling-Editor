@@ -3014,12 +3014,12 @@
       "clearCanvasDescription": "Sidd Dir sécher, datt Dir de ganze Canvas eidel maache wëllt? Dëst kann net réckgängeg gemaach ginn.",
       "clearCanvasConfirm": "Eidelmaachen",
       "autoGenerateTitle": "GUI automatesch aus dem Klassendiagramm generéieren",
-      "autoGenerateIntro": "Dëst läscht ären aktuelle GUI a generéiert en neien op Basis vun ärem Klassendiagramm.",
+      "autoGenerateIntro": "Fir all Klass ouni Säit gëtt eng Säit derbäigesat. Op scho generéierte Säite ginn d'Kolonnen a Methodeknäpp fir nei Attributer, Associatiounen a Methoden derbäigesat, a just Kolonnen, deenen hiren Klasseelement sech geännert huet, ginn geännert. Säiten, déi Dir selwer gebaut hutt, an de Rescht vun enger generéierter Säit bleiwen, wéi se sinn.",
       "autoGenerateCreatedTitle": "Automatesch erstallt:",
       "autoGenerateItemNav": "Navigatiounspanel mat Linken op all Klass",
       "autoGenerateItemPage": "Eng Säit fir all Klass mat enger Datentabelle",
       "autoGenerateItemMethods": "Methode-Knäppercher fir Klasse mat Methoden",
-      "autoGenerateCannotUndo": "Dës Aktioun kann net réckgängeg gemaach ginn",
+      "autoGenerateCannotUndo": "Wann Dir eng Kolonn geännert hutt, där hiren Klasseelement sech geännert huet, huet d'Klassediagramm fir déi Kolonn Virrang",
       "autoGenerateConfirmQuestion": "Sidd Dir sécher, datt Dir weidermaache wëllt?",
       "generateGui": "GUI generéieren",
       "guiGeneratedSuccess": "GUI erfollegräich generéiert! Säiten, Tabellen a Methode-Knäppercher fir all Klassen erstallt.",
@@ -3155,7 +3155,10 @@
           "timeout": "D'Audiogeneréierung huet d'Zäitlimit iwwerschratt. Probéiert et mat engem méi kuerzen Textblock nach eng Kéier.",
           "canceled": "Virschau ofgebrach"
         }
-      }
+      },
+      "guiUpToDate": "D'GUI entsprécht schonn dem Klassediagramm.",
+      "guiGeneratedSummary": "GUI aktualiséiert: {{pages}} Säit(en) erstallt, {{columns}} Kolonn(en) derbäigesat oder geännert, {{buttons}} Methodeknäpp derbäigesat.",
+      "guiColumnsKept": "Behalen, well hiren Attribut net méi an der Klass ass: {{columns}}."
     },
     "loadingGuiEditor": "GUI-Editor gëtt gelueden…",
     "loadingQuantumEditor": "Quanten-Editor gëtt gelueden…",

@@ -3014,12 +3014,12 @@
       "clearCanvasDescription": "Segur que vols netejar tot el llenç? Aquesta acció no es pot desfer.",
       "clearCanvasConfirm": "Neteja",
       "autoGenerateTitle": "Genera la interfície automàticament a partir del diagrama de classes",
-      "autoGenerateIntro": "Això esborrarà la interfície actual i en generarà una de nova basada en el teu diagrama de classes.",
+      "autoGenerateIntro": "S'afegirà una pàgina per a cada classe que no en tingui. A les pàgines ja generades, s'afegeixen les columnes i els botons de mètode dels nous atributs, associacions i mètodes, i només es canvien les columnes els elements de classe de les quals han canviat. Les pàgines que heu creat vosaltres i la resta d'una pàgina generada es mantenen.",
       "autoGenerateCreatedTitle": "Creat automàticament:",
       "autoGenerateItemNav": "Tauler de navegació amb enllaços a cada classe",
       "autoGenerateItemPage": "Una pàgina per a cada classe amb una taula de dades",
       "autoGenerateItemMethods": "Botons de mètode per a les classes amb mètodes",
-      "autoGenerateCannotUndo": "Aquesta acció no es pot desfer",
+      "autoGenerateCannotUndo": "Si heu editat una columna l'element de classe de la qual ha canviat, preval el diagrama de classes per a aquesta columna",
       "autoGenerateConfirmQuestion": "Segur que vols continuar?",
       "generateGui": "Genera la interfície",
       "guiGeneratedSuccess": "Interfície gràfica generada correctament! S'han creat pàgines, taules i botons de mètode per a totes les classes.",
@@ -3155,7 +3155,10 @@
           "timeout": "La generació d'àudio ha superat el temps d'espera. Torna-ho a provar amb un bloc de text més curt.",
           "canceled": "Previsualització cancel·lada"
         }
-      }
+      },
+      "guiUpToDate": "La GUI ja coincideix amb el diagrama de classes.",
+      "guiGeneratedSummary": "GUI actualitzada: {{pages}} pàgina/es creada/es, {{columns}} columna/es afegida/es o canviada/es, {{buttons}} botó/ons de mètode afegit/s.",
+      "guiColumnsKept": "Conservades perquè el seu atribut ja no és a la classe: {{columns}}."
     },
     "loadingGuiEditor": "S'està carregant l'editor de GUI…",
     "loadingQuantumEditor": "S'està carregant l'editor quàntic…",

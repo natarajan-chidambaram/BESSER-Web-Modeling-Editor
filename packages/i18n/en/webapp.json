@@ -772,7 +772,15 @@
         "sdmxSubmit": "Create from SDMX",
         "sdmxWait": "Reading the dataflow’s structure from the provider; large dataflows can take a while.",
         "sdmxStep2": "The dataflow’s dimensions and codelists are read from the provider and turned into a class diagram.",
-        "sdmxAccepted": "SDMX 2.1: Eurostat, ECB, OECD, IMF, ILO, national statistics offices…"
+        "sdmxAccepted": "SDMX 2.1: Eurostat, ECB, OECD, IMF, ILO, national statistics offices…",
+        "dbDataChoose": "Add a data file (INSERT statements)",
+        "dbDataTooBig": "This data file is bigger than {{limit}} MB.",
+        "dbMigrateData": "Migrate the data once the application is generated",
+        "dbMigrateDataHint": "The data goes into the generated ZIP, or straight into another database. It is never saved in the project.",
+        "dbMigrateDataNeedsData": "Add a data file, or a dump that holds INSERT statements, to enable this.",
+        "dbMigrateMode": "Where the data goes",
+        "dbMigrateMode_zip": "In the generated ZIP",
+        "dbMigrateMode_url": "Into another database"
       },
       "open": {
         "title": "Open Existing Project",
@@ -893,7 +901,9 @@
         "title": "Source import report",
         "description": "Deviations found when {{source}} ({{dialect}}) was read on {{date}}. This is a snapshot of that import: it does not change when you edit the model.",
         "kind_live": "a live database",
-        "kind_ddl": "a SQL dump"
+        "kind_ddl": "a SQL dump",
+        "migrateData": "Migrate the data once the application is generated",
+        "migrateDataHint": "Where the data goes, and what it is read from, can be changed here."
       },
       "unknownError": "Unknown error",
       "general": {
@@ -1085,6 +1095,19 @@
         "deleteFailed": "Could not delete the selected projects.",
         "exportFailed": "Could not export project \"{{name}}\"."
       }
+    },
+    "migrateData": {
+      "sourceMissing": "The data was not added to the ZIP: this tab no longer has its source. Add it in the project settings, then generate again.",
+      "seedWarnings": "{{count}} value(s) of the data did not carry over; see data/README.txt in the ZIP.",
+      "seedFailed": "The code was generated, but the data could not be added: {{error}}",
+      "sourceUrl": "URL of the database to read (kept only while this tab is open)",
+      "targetUrl": "URL of the database to fill (kept only while this tab is open)",
+      "targetHint": "Its tables must already exist (generated from this model) and be empty. Nothing is saved.",
+      "run": "Copy the data now",
+      "zipHint": "The data is added to the generated ZIP under data/. Load it when you host the application; without a server, use the SQLite file.",
+      "dataChoose": "Add the data file (INSERT statements)",
+      "dataReplace": "Replace the data file",
+      "done": "Copied {{rows}} rows."
     }
   },
   "github": {
@@ -3089,12 +3112,12 @@
       "clearCanvasDescription": "Are you sure you want to clear the entire canvas? This cannot be undone.",
       "clearCanvasConfirm": "Clear",
       "autoGenerateTitle": "Auto-Generate GUI from Class Diagram",
-      "autoGenerateIntro": "This will clear your current GUI and generate a new one based on your Class Diagram.",
+      "autoGenerateIntro": "This will add a page for each class that has none. On the pages already generated, it adds the columns and method buttons for new attributes, associations and methods, and changes only the columns whose class element changed. Pages you built yourself and everything else on a generated page stay as they are.",
       "autoGenerateCreatedTitle": "Created automatically:",
       "autoGenerateItemNav": "Navigation panel with links to each class",
       "autoGenerateItemPage": "A page for each class with a data table",
       "autoGenerateItemMethods": "Method buttons for classes with methods",
-      "autoGenerateCannotUndo": "This action cannot be undone",
+      "autoGenerateCannotUndo": "If you edited a column whose class element changed, the class diagram wins for that column, and this cannot be undone",
       "autoGenerateConfirmQuestion": "Are you sure you want to continue?",
       "generateGui": "Generate GUI",
       "guiGeneratedSuccess": "GUI generated successfully! Created pages, tables, and method buttons for all classes.",
@@ -3206,7 +3229,10 @@
         "hint": "Click a page to open it",
         "summary": "Pages: {{pages}} · In-page links: {{links}}",
         "canvasLabel": "Navigation map. Pages: {{pages}}. In-page links: {{links}}."
-      }
+      },
+      "guiUpToDate": "The GUI already matches the class diagram.",
+      "guiGeneratedSummary": "GUI updated: {{pages}} page(s) created, {{columns}} column(s) added or changed, {{buttons}} method button(s) added.",
+      "guiColumnsKept": "Kept, because their attribute is no longer in the class: {{columns}}."
     },
     "loadingGuiEditor": "Loading GUI editor…",
     "loadingQuantumEditor": "Loading quantum editor…",
@@ -4703,10 +4729,13 @@
       "historyHint": "Off: only the project as it is now (the newest run of each generator). On: also older generations and deleted elements, with their trace links.",
       "file": "Generated file",
       "sourceFile": "Source file",
+      "source": {
+        "title": "Source code",
+        "pick": "Pick a table in the source file to see the code it was read from.",
+        "noContent": "The source text was not kept, so its lines cannot be shown."
+      },
       "deviationMark_one": "{{count}} deviation: the model cannot hold it",
       "deviationMark_other": "{{count}} deviations: the model cannot hold them",
-      "unmappedHeading": "In the source, not in the model",
-      "noLine": "No line",
       "code": "code",
       "prompt": "prompt",
       "requirement": "{{kind}} requirement",
@@ -4785,12 +4814,10 @@
         "ai": "AI",
         "outOfDate": "Out of date",
         "upstreamChanged": "Upstream changed",
-        "deviation": "Deviation",
         "aiLabelled": "AI decision (its pill says “AI”)",
         "width": "Thicker: more confident"
       },
       "legendHints": {
-        "deviation": "A line of the source that the model, or the code generated from it, cannot hold. It has no link to a model element, so it is marked here instead. Not the same as out of date.",
         "rule": "Made by a deterministic rule of a generator's template: the same model always gives this link.",
         "aiLabelled": "Made by an AI decision (the assistant or an AI-based generator). Its pill says “AI” and shows its confidence.",
         "outOfDate": "One end of the link changed after the link was made, so the code or model it points to may no longer match.",

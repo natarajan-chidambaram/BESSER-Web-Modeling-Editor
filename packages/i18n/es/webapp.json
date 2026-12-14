@@ -3014,12 +3014,12 @@
       "clearCanvasDescription": "¿Estás seguro de que quieres limpiar todo el lienzo? Esta acción no se puede deshacer.",
       "clearCanvasConfirm": "Limpiar",
       "autoGenerateTitle": "Generar interfaz automáticamente a partir del diagrama de clases",
-      "autoGenerateIntro": "Esto borrará tu interfaz actual y generará una nueva basada en tu diagrama de clases.",
+      "autoGenerateIntro": "Se añadirá una página por cada clase que no tenga. En las páginas ya generadas, se añaden las columnas y los botones de método de los nuevos atributos, asociaciones y métodos, y solo se cambian las columnas cuyo elemento de clase cambió. Las páginas que creó usted y el resto de una página generada se mantienen.",
       "autoGenerateCreatedTitle": "Creado automáticamente:",
       "autoGenerateItemNav": "Panel de navegación con enlaces a cada clase",
       "autoGenerateItemPage": "Una página para cada clase con una tabla de datos",
       "autoGenerateItemMethods": "Botones de método para clases con métodos",
-      "autoGenerateCannotUndo": "Esta acción no se puede deshacer",
+      "autoGenerateCannotUndo": "Si editó una columna cuyo elemento de clase cambió, prevalece el diagrama de clases para esa columna",
       "autoGenerateConfirmQuestion": "¿Estás seguro de que quieres continuar?",
       "generateGui": "Generar interfaz",
       "guiGeneratedSuccess": "¡Interfaz gráfica generada correctamente! Se crearon páginas, tablas y botones de método para todas las clases.",
@@ -3155,7 +3155,10 @@
           "timeout": "La generación de audio agotó el tiempo de espera. Inténtelo de nuevo con un bloque de texto más corto.",
           "canceled": "Vista previa cancelada"
         }
-      }
+      },
+      "guiUpToDate": "La GUI ya coincide con el diagrama de clases.",
+      "guiGeneratedSummary": "GUI actualizada: {{pages}} página(s) creada(s), {{columns}} columna(s) añadida(s) o cambiada(s), {{buttons}} botón(es) de método añadido(s).",
+      "guiColumnsKept": "Se conservan porque su atributo ya no está en la clase: {{columns}}."
     },
     "loadingGuiEditor": "Cargando el editor de GUI…",
     "loadingQuantumEditor": "Cargando el editor cuántico…",

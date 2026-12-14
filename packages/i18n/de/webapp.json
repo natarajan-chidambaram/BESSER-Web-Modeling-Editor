@@ -3014,12 +3014,12 @@
       "clearCanvasDescription": "Möchten Sie die gesamte Arbeitsfläche wirklich leeren? Dies kann nicht rückgängig gemacht werden.",
       "clearCanvasConfirm": "Leeren",
       "autoGenerateTitle": "GUI automatisch aus dem Klassendiagramm generieren",
-      "autoGenerateIntro": "Dadurch wird Ihre aktuelle GUI gelöscht und eine neue auf Basis Ihres Klassendiagramms generiert.",
+      "autoGenerateIntro": "Für jede Klasse ohne Seite wird eine Seite hinzugefügt. Auf bereits generierten Seiten werden die Spalten und Methodenschaltflächen für neue Attribute, Assoziationen und Methoden ergänzt, und nur Spalten geändert, deren Klassenelement sich geändert hat. Selbst erstellte Seiten und alles andere auf einer generierten Seite bleiben unverändert.",
       "autoGenerateCreatedTitle": "Automatisch erstellt:",
       "autoGenerateItemNav": "Navigationsbereich mit Links zu jeder Klasse",
       "autoGenerateItemPage": "Eine Seite für jede Klasse mit einer Datentabelle",
       "autoGenerateItemMethods": "Methodenschaltflächen für Klassen mit Methoden",
-      "autoGenerateCannotUndo": "Diese Aktion kann nicht rückgängig gemacht werden",
+      "autoGenerateCannotUndo": "Wenn Sie eine Spalte bearbeitet haben, deren Klassenelement sich geändert hat, hat das Klassendiagramm für diese Spalte Vorrang",
       "autoGenerateConfirmQuestion": "Möchten Sie wirklich fortfahren?",
       "generateGui": "GUI generieren",
       "guiGeneratedSuccess": "GUI erfolgreich generiert! Seiten, Tabellen und Methodenschaltflächen für alle Klassen erstellt.",
@@ -3155,7 +3155,10 @@
           "timeout": "Die Audiogenerierung hat das Zeitlimit überschritten. Versuchen Sie es mit einem kürzeren Textblock erneut.",
           "canceled": "Vorschau abgebrochen"
         }
-      }
+      },
+      "guiUpToDate": "Die GUI entspricht bereits dem Klassendiagramm.",
+      "guiGeneratedSummary": "GUI aktualisiert: {{pages}} Seite(n) erstellt, {{columns}} Spalte(n) hinzugefügt oder geändert, {{buttons}} Methodenschaltfläche(n) hinzugefügt.",
+      "guiColumnsKept": "Beibehalten, weil ihr Attribut nicht mehr in der Klasse ist: {{columns}}."
     },
     "loadingGuiEditor": "GUI-Editor wird geladen…",
     "loadingQuantumEditor": "Quanteneditor wird geladen…",

@@ -3014,12 +3014,12 @@
       "clearCanvasDescription": "Êtes-vous sûr de vouloir effacer tout le canevas ? Cette action est irréversible.",
       "clearCanvasConfirm": "Effacer",
       "autoGenerateTitle": "Générer automatiquement l'interface à partir du diagramme de classes",
-      "autoGenerateIntro": "Cela effacera votre interface actuelle et en générera une nouvelle à partir de votre diagramme de classes.",
+      "autoGenerateIntro": "Une page est ajoutée pour chaque classe qui n'en a pas. Sur les pages déjà générées, les colonnes et boutons de méthode des nouveaux attributs, associations et méthodes sont ajoutés, et seules les colonnes dont l'élément de classe a changé sont modifiées. Les pages que vous avez créées et le reste d'une page générée restent inchangés.",
       "autoGenerateCreatedTitle": "Créé automatiquement :",
       "autoGenerateItemNav": "Panneau de navigation avec des liens vers chaque classe",
       "autoGenerateItemPage": "Une page pour chaque classe avec un tableau de données",
       "autoGenerateItemMethods": "Boutons de méthode pour les classes ayant des méthodes",
-      "autoGenerateCannotUndo": "Cette action est irréversible",
+      "autoGenerateCannotUndo": "Si vous avez modifié une colonne dont l'élément de classe a changé, le diagramme de classes l'emporte pour cette colonne",
       "autoGenerateConfirmQuestion": "Êtes-vous sûr de vouloir continuer ?",
       "generateGui": "Générer l'interface",
       "guiGeneratedSuccess": "Interface graphique générée avec succès ! Pages, tableaux et boutons de méthode créés pour toutes les classes.",
@@ -3155,7 +3155,10 @@
           "timeout": "La génération audio a expiré. Réessayez avec un bloc de texte plus court.",
           "canceled": "Aperçu annulé"
         }
-      }
+      },
+      "guiUpToDate": "La GUI correspond déjà au diagramme de classes.",
+      "guiGeneratedSummary": "GUI mise à jour : {{pages}} page(s) créée(s), {{columns}} colonne(s) ajoutée(s) ou modifiée(s), {{buttons}} bouton(s) de méthode ajouté(s).",
+      "guiColumnsKept": "Conservées, car leur attribut n'est plus dans la classe : {{columns}}."
     },
     "loadingGuiEditor": "Chargement de l'éditeur GUI…",
     "loadingQuantumEditor": "Chargement de l'éditeur quantique…",
