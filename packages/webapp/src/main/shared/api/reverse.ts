@@ -9,6 +9,8 @@ type DbImportRequest = components['schemas']['DbImportRequest'];
 type DbImportResponse = components['schemas']['DbImportResponse'];
 type DbResyncRequest = components['schemas']['DbResyncRequest'];
 type DbResyncResponse = components['schemas']['DbResyncResponse'];
+type ApplicationViewRequest = components['schemas']['ApplicationViewRequest'];
+type ApplicationViewResponse = components['schemas']['ApplicationViewResponse'];
 type DbDataMigrationRequest = components['schemas']['DbDataMigrationRequest'];
 type DbDataExportRequest = components['schemas']['DbDataExportRequest'];
 type DbDataMigrationResponse = components['schemas']['DbDataMigrationResponse'];
@@ -31,6 +33,13 @@ export const dbToDomainModel = (body: DbImportRequest) =>
  */
 export const dbResync = (body: DbResyncRequest) =>
   apiClient.post<DbResyncResponse>('/reverse/resync', body, { timeout: DB_IMPORT_TIMEOUT_MS });
+
+/**
+ * `POST /reverse/application-view`: View B (the application) after generation, rebuilt from the class diagram and the
+ * ids of the generators that ran. `comparison` lists the outputs View A planned that did not run, and the reverse.
+ */
+export const applicationView = (body: ApplicationViewRequest) =>
+  apiClient.post<ApplicationViewResponse>('/reverse/application-view', body, { timeout: DB_IMPORT_TIMEOUT_MS });
 
 /** `GET /reverse/capabilities`: whether this server may open a database by URL (off on the public editor). */
 export const dbCapabilities = () => apiClient.get<{ liveDatabase: boolean }>('/reverse/capabilities');

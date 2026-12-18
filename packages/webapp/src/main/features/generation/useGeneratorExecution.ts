@@ -64,7 +64,7 @@ import {
   validateJavaPackageName,
   validateProjectName,
 } from '../../shared/utils/validation';
-import { switchDiagramTypeThunk } from '../../app/store/workspaceSlice';
+import { refreshApplicationViewThunk, switchDiagramTypeThunk } from '../../app/store/workspaceSlice';
 import { validateDiagram, type ValidateDiagramResult } from '../../shared/services/validation/validateDiagram';
 import {
   checkSemanticConsistency,
@@ -1072,9 +1072,17 @@ export function useGeneratorExecution(editor: BesserEditor | undefined): UseGene
         source: options?.deferDownload ? 'assistant' : 'menu',
         durationMs: elapsedMs(startedAt),
       });
+      if (result.ok) {
+        // The application view of an imported project grows with the generators that ran. The generation itself
+        // succeeded, so a failure here is reported, not thrown.
+        dispatch(refreshApplicationViewThunk({ generator: generatorType })).unwrap().catch((error: unknown) => {
+          console.warn('The application view could not be updated after the generation.', error);
+          toast.warn(t('generation.toasts.applicationViewNotUpdated'));
+        });
+      }
       return result;
     },
-    [currentProject, executeGeneratorUntracked],
+    [currentProject, dispatch, executeGeneratorUntracked, t],
   );
 
   // ── Public handlers ────────────────────────────────────────────────────────

@@ -2477,6 +2477,48 @@
         }
       }
     },
+    "/besser_api/reverse/application-view": {
+      "post": {
+        "tags": [
+          "reverse engineering"
+        ],
+        "summary": "Db Application View Endpoint",
+        "description": "View B (the application) after generation: the frontend and backend parts each generator that ran added, the\ndatabase with its ``schema`` and ``engine`` interfaces, and a ``trace`` dependency from each part to the class\nmodel. When the import's pipeline diagram is sent, ``comparison`` lists the planned outputs that did not run\nand the generators that ran without being planned.",
+        "operationId": "db_application_view_endpoint_besser_api_reverse_application_view_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationViewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationViewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/besser_api/reverse/migrate-data": {
       "post": {
         "tags": [
@@ -4805,6 +4847,149 @@
         "title": "AppCapabilitiesResponse",
         "description": "Server features the editor switches on; read once per page load."
       },
+      "ApplicationViewRequest": {
+        "properties": {
+          "diagram": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Diagram",
+            "description": "The class diagram the generators ran on"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Title",
+            "default": "Model"
+          },
+          "dialect": {
+            "type": "string",
+            "enum": [
+              "mysql",
+              "sqlite",
+              "postgresql"
+            ],
+            "title": "Dialect",
+            "description": "Dialect of the imported database",
+            "default": "mysql"
+          },
+          "vendorFeatures": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Vendorfeatures",
+            "description": "Features of the imported schema (the importer's engine interface)"
+          },
+          "source": {
+            "type": "string",
+            "enum": [
+              "sql_file",
+              "live_db"
+            ],
+            "title": "Source",
+            "description": "What the database was imported from",
+            "default": "sql_file"
+          },
+          "lostFeatures": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Lostfeatures",
+            "description": "Features read from the source and dropped on the way (``DEFAULT x5``), from the import's pipeline diagram"
+          },
+          "transformedFeatures": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "Transformedfeatures",
+            "description": "Features read and changed on the way (``TYPE x5``)"
+          },
+          "generated": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Generated",
+            "description": "Ids of the generators that ran"
+          },
+          "external": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "title": "External",
+            "description": "Names of external consumers of the REST API, declared by the user"
+          },
+          "pipelineDiagram": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipelinediagram",
+            "description": "View A as the import returned it; its planned outputs are compared with what ran"
+          },
+          "componentDetail": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "expanded"
+            ],
+            "title": "Componentdetail",
+            "default": "overview"
+          },
+          "clusterSplit": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 2.0,
+            "title": "Clustersplit",
+            "default": 8
+          }
+        },
+        "type": "object",
+        "required": [
+          "diagram",
+          "generated"
+        ],
+        "title": "ApplicationViewRequest",
+        "description": "View B after generation: the parts each generator that ran added to the application."
+      },
+      "ApplicationViewResponse": {
+        "properties": {
+          "componentDiagram": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Componentdiagram"
+          },
+          "comparison": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PlannedVsActualResult"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "componentDiagram"
+        ],
+        "title": "ApplicationViewResponse",
+        "description": "View B and, when View A was sent, the comparison."
+      },
       "Body_csv_to_domain_model_endpoint_besser_api_csv_to_domain_model_post": {
         "properties": {
           "files": {
@@ -5467,6 +5652,33 @@
               }
             ],
             "title": "Modelname"
+          },
+          "generators": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Generators",
+            "description": "Ids of the generators the user means to run; the pipeline diagram plans an output for each"
+          },
+          "componentDetail": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "expanded"
+            ],
+            "title": "Componentdetail",
+            "description": "overview: deployable units and one level of parts; expanded: big parts and the database split by foreign-key cluster",
+            "default": "overview"
+          },
+          "clusterSplit": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 2.0,
+            "title": "Clustersplit",
+            "description": "A part covering more entities than this splits by foreign-key cluster when the diagram is expanded",
+            "default": 8
           }
         },
         "type": "object",
@@ -5521,6 +5733,32 @@
             "type": "object",
             "title": "Trace",
             "description": "Trace file (the frontend's TraceFile): one ModelExtraction from the database items to the recovered elements. A fragment: the editor merges it into the project's trace."
+          },
+          "pipelineDiagram": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipelinediagram",
+            "description": "View A, how BESSER processes the source: source, importer, class model and the generators of the SQL path, each with its status (used / compatible / requires update / unknown), and a planned output for each generator in ``generators``."
+          },
+          "componentDiagram": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Componentdiagram",
+            "description": "View B, the application: at import the database alone (``imported``). Ids follow the elements, so a re-sync matches them. It grows through ``/reverse/application-view``."
           }
         },
         "type": "object",
@@ -5531,7 +5769,9 @@
           "exportedAt",
           "version",
           "warnings",
-          "trace"
+          "trace",
+          "pipelineDiagram",
+          "componentDiagram"
         ],
         "title": "DbImportResponse",
         "description": "The recovered class diagram, its deviations (``warnings``) and the trace of the recovery."
@@ -5583,6 +5823,33 @@
               }
             ],
             "title": "Modelname"
+          },
+          "generators": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 40,
+            "title": "Generators",
+            "description": "Ids of the generators the user means to run; the pipeline diagram plans an output for each"
+          },
+          "componentDetail": {
+            "type": "string",
+            "enum": [
+              "overview",
+              "expanded"
+            ],
+            "title": "Componentdetail",
+            "description": "overview: deployable units and one level of parts; expanded: big parts and the database split by foreign-key cluster",
+            "default": "overview"
+          },
+          "clusterSplit": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 2.0,
+            "title": "Clustersplit",
+            "description": "A part covering more entities than this splits by foreign-key cluster when the diagram is expanded",
+            "default": 8
           },
           "base": {
             "additionalProperties": true,
@@ -5652,6 +5919,32 @@
             "title": "Trace",
             "description": "Trace file (the frontend's TraceFile): one ModelExtraction from the database items to the recovered elements. A fragment: the editor merges it into the project's trace."
           },
+          "pipelineDiagram": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pipelinediagram",
+            "description": "View A, how BESSER processes the source: source, importer, class model and the generators of the SQL path, each with its status (used / compatible / requires update / unknown), and a planned output for each generator in ``generators``."
+          },
+          "componentDiagram": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Componentdiagram",
+            "description": "View B, the application: at import the database alone (``imported``). Ids follow the elements, so a re-sync matches them. It grows through ``/reverse/application-view``."
+          },
           "changes": {
             "items": {
               "$ref": "#/components/schemas/ResyncChange"
@@ -5703,6 +5996,8 @@
           "version",
           "warnings",
           "trace",
+          "pipelineDiagram",
+          "componentDiagram",
           "changes",
           "conflicts",
           "unchanged",
@@ -7799,6 +8094,54 @@
         "title": "PendingChangeStatus",
         "description": "Where a save or push that did not land on the branch stands."
       },
+      "PlannedVsActualResult": {
+        "properties": {
+          "planned": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Planned"
+          },
+          "actual": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Actual"
+          },
+          "missing": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing",
+            "description": "Planned and not in the application"
+          },
+          "extra": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Extra",
+            "description": "In the application and not planned"
+          },
+          "ok": {
+            "type": "boolean",
+            "title": "Ok"
+          }
+        },
+        "type": "object",
+        "required": [
+          "planned",
+          "actual",
+          "missing",
+          "extra",
+          "ok"
+        ],
+        "title": "PlannedVsActualResult",
+        "description": "The generators View A planned against those View B holds, by generator class."
+      },
       "ProjectExportResponse": {
         "properties": {
           "project": {
@@ -8196,6 +8539,8 @@
             "enum": [
               "rolled_back",
               "missing",
+              "failing",
+              "seen",
               "not_checked",
               "left_out"
             ],

@@ -976,6 +976,29 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/besser_api/reverse/application-view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Db Application View Endpoint
+         * @description View B (the application) after generation: the frontend and backend parts each generator that ran added, the
+         *     database with its ``schema`` and ``engine`` interfaces, and a ``trace`` dependency from each part to the class
+         *     model. When the import's pipeline diagram is sent, ``comparison`` lists the planned outputs that did not run
+         *     and the generators that ran without being planned.
+         */
+        post: operations["db_application_view_endpoint_besser_api_reverse_application_view_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/besser_api/reverse/migrate-data": {
         parameters: {
             query?: never;
@@ -2220,6 +2243,92 @@ export interface components {
             /** Go Live */
             go_live: boolean;
         };
+        /**
+         * ApplicationViewRequest
+         * @description View B after generation: the parts each generator that ran added to the application.
+         */
+        ApplicationViewRequest: {
+            /**
+             * Diagram
+             * @description The class diagram the generators ran on
+             */
+            diagram: {
+                [key: string]: unknown;
+            };
+            /**
+             * Title
+             * @default Model
+             */
+            title: string;
+            /**
+             * Dialect
+             * @description Dialect of the imported database
+             * @default mysql
+             * @enum {string}
+             */
+            dialect: "mysql" | "sqlite" | "postgresql";
+            /**
+             * Vendorfeatures
+             * @description Features of the imported schema (the importer's engine interface)
+             */
+            vendorFeatures?: string[];
+            /**
+             * Source
+             * @description What the database was imported from
+             * @default sql_file
+             * @enum {string}
+             */
+            source: "sql_file" | "live_db";
+            /**
+             * Lostfeatures
+             * @description Features read from the source and dropped on the way (``DEFAULT x5``), from the import's pipeline diagram
+             */
+            lostFeatures?: string[];
+            /**
+             * Transformedfeatures
+             * @description Features read and changed on the way (``TYPE x5``)
+             */
+            transformedFeatures?: string[];
+            /**
+             * Generated
+             * @description Ids of the generators that ran
+             */
+            generated: string[];
+            /**
+             * External
+             * @description Names of external consumers of the REST API, declared by the user
+             */
+            external?: string[];
+            /**
+             * Pipelinediagram
+             * @description View A as the import returned it; its planned outputs are compared with what ran
+             */
+            pipelineDiagram?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Componentdetail
+             * @default overview
+             * @enum {string}
+             */
+            componentDetail: "overview" | "expanded";
+            /**
+             * Clustersplit
+             * @default 8
+             */
+            clusterSplit: number;
+        };
+        /**
+         * ApplicationViewResponse
+         * @description View B and, when View A was sent, the comparison.
+         */
+        ApplicationViewResponse: {
+            /** Componentdiagram */
+            componentDiagram: {
+                [key: string]: unknown;
+            };
+            comparison?: components["schemas"]["PlannedVsActualResult"] | null;
+        };
         /** Body_csv_to_domain_model_endpoint_besser_api_csv_to_domain_model_post */
         Body_csv_to_domain_model_endpoint_besser_api_csv_to_domain_model_post: {
             /** Files */
@@ -2550,6 +2659,24 @@ export interface components {
             name: string;
             /** Modelname */
             modelName?: string | null;
+            /**
+             * Generators
+             * @description Ids of the generators the user means to run; the pipeline diagram plans an output for each
+             */
+            generators?: string[];
+            /**
+             * Componentdetail
+             * @description overview: deployable units and one level of parts; expanded: big parts and the database split by foreign-key cluster
+             * @default overview
+             * @enum {string}
+             */
+            componentDetail: "overview" | "expanded";
+            /**
+             * Clustersplit
+             * @description A part covering more entities than this splits by foreign-key cluster when the diagram is expanded
+             * @default 8
+             */
+            clusterSplit: number;
         };
         /**
          * DbImportResponse
@@ -2582,6 +2709,20 @@ export interface components {
             trace: {
                 [key: string]: unknown;
             };
+            /**
+             * Pipelinediagram
+             * @description View A, how BESSER processes the source: source, importer, class model and the generators of the SQL path, each with its status (used / compatible / requires update / unknown), and a planned output for each generator in ``generators``.
+             */
+            pipelineDiagram: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Componentdiagram
+             * @description View B, the application: at import the database alone (``imported``). Ids follow the elements, so a re-sync matches them. It grows through ``/reverse/application-view``.
+             */
+            componentDiagram: {
+                [key: string]: unknown;
+            } | null;
         };
         /**
          * DbResyncRequest
@@ -2615,6 +2756,24 @@ export interface components {
             name: string;
             /** Modelname */
             modelName?: string | null;
+            /**
+             * Generators
+             * @description Ids of the generators the user means to run; the pipeline diagram plans an output for each
+             */
+            generators?: string[];
+            /**
+             * Componentdetail
+             * @description overview: deployable units and one level of parts; expanded: big parts and the database split by foreign-key cluster
+             * @default overview
+             * @enum {string}
+             */
+            componentDetail: "overview" | "expanded";
+            /**
+             * Clustersplit
+             * @description A part covering more entities than this splits by foreign-key cluster when the diagram is expanded
+             * @default 8
+             */
+            clusterSplit: number;
             /**
              * Base
              * @description The class diagram model (``model`` of the response) as the last import or re-sync left it
@@ -2661,6 +2820,20 @@ export interface components {
             trace: {
                 [key: string]: unknown;
             };
+            /**
+             * Pipelinediagram
+             * @description View A, how BESSER processes the source: source, importer, class model and the generators of the SQL path, each with its status (used / compatible / requires update / unknown), and a planned output for each generator in ``generators``.
+             */
+            pipelineDiagram: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * Componentdiagram
+             * @description View B, the application: at import the database alone (``imported``). Ids follow the elements, so a re-sync matches them. It grows through ``/reverse/application-view``.
+             */
+            componentDiagram: {
+                [key: string]: unknown;
+            } | null;
             /**
              * Changes
              * @description What changed in the source since the last import
@@ -3557,6 +3730,28 @@ export interface components {
             pull_request_state: ("open" | "closed" | "merged") | null;
         };
         /**
+         * PlannedVsActualResult
+         * @description The generators View A planned against those View B holds, by generator class.
+         */
+        PlannedVsActualResult: {
+            /** Planned */
+            planned: string[];
+            /** Actual */
+            actual: string[];
+            /**
+             * Missing
+             * @description Planned and not in the application
+             */
+            missing: string[];
+            /**
+             * Extra
+             * @description In the application and not planned
+             */
+            extra: string[];
+            /** Ok */
+            ok: boolean;
+        };
+        /**
          * ProjectExportResponse
          * @description Response for project export/conversion endpoints.
          */
@@ -3732,7 +3927,7 @@ export interface components {
              * Kind
              * @enum {string}
              */
-            kind: "rolled_back" | "missing" | "not_checked" | "left_out";
+            kind: "rolled_back" | "missing" | "failing" | "seen" | "not_checked" | "left_out";
             /** Text */
             text: string;
         };
@@ -6135,6 +6330,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["DbResyncResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    db_application_view_endpoint_besser_api_reverse_application_view_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationViewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationViewResponse"];
                 };
             };
             /** @description Validation Error */

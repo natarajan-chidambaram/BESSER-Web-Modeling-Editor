@@ -183,9 +183,12 @@ export const ProjectHubDialog: React.FC<ProjectHubDialogProps> = ({ open, onOpen
   const [dbSource, setDbSource] = useState<DatabaseSourceValue>(DEFAULT_DATABASE_SOURCE);
   // The schema as read, shown with its deviations before the project is created.
   const [recordImportTrace, setRecordImportTrace] = useState(false);
+  const [drawComponents, setDrawComponents] = useState(true);
   const [dbRead, setDbRead] = useState<{
     diagram: unknown;
     trace: unknown;
+    components?: Record<string, unknown>;
+    pipeline?: Record<string, unknown>;
     deviations: DatabaseDeviation[];
   } | null>(null);
   const [sdmxSource, setSdmxSource] = useState<SdmxSourceValue>(DEFAULT_SDMX_SOURCE);
@@ -732,8 +735,8 @@ export const ProjectHubDialog: React.FC<ProjectHubDialogProps> = ({ open, onOpen
       setIsBusy(true);
       const response = await requestDatabaseDiagram(dbSource, t('project.hub.toasts.dbReadFailed'));
       // The trace is kept apart from the diagram, which is imported as a diagram file.
-      const { trace, ...diagram } = response;
-      setDbRead({ diagram, trace, deviations: deviationsOf(response) });
+      const { trace, componentDiagram, pipelineDiagram, ...diagram } = response;
+      setDbRead({ diagram, trace, components: componentDiagram ?? undefined, pipeline: pipelineDiagram ?? undefined, deviations: deviationsOf(response) });
     } catch (error) {
       trackFailure('project_creation_failed', error, { via: 'database', reason: 'request' });
       reportError(
@@ -768,7 +771,12 @@ export const ProjectHubDialog: React.FC<ProjectHubDialogProps> = ({ open, onOpen
       () => {
         // The data stays in this tab's memory until the code is generated; it is never saved.
         setMigrationSource(migratesData(dbSource) ? migrationSourceOf(dbSource) : null);
-        return dispatch(setSourceImportThunk({ report, trace: recordImportTrace ? dbRead.trace : undefined })).unwrap();
+        return dispatch(setSourceImportThunk({
+          report,
+          trace: recordImportTrace ? dbRead.trace : undefined,
+          components: drawComponents ? dbRead.components : undefined,
+          pipeline: drawComponents ? dbRead.pipeline : undefined,
+        })).unwrap();
       },
     );
   };
@@ -1528,6 +1536,24 @@ export const ProjectHubDialog: React.FC<ProjectHubDialogProps> = ({ open, onOpen
                                 {t('project.hub.spreadsheet.dbRecordTrace')}
                                 <span className="mt-0.5 block text-xs text-muted-foreground">
                                   {t('project.hub.spreadsheet.dbRecordTraceHint')}
+                                </span>
+                              </span>
+                            </label>
+                            <label
+                              htmlFor="db-draw-components"
+                              className="flex cursor-pointer items-start gap-3 rounded-lg border border-border/60 bg-muted/20 px-3 py-2.5"
+                            >
+                              <Checkbox
+                                id="db-draw-components"
+                                className="mt-0.5"
+                                checked={drawComponents}
+                                onCheckedChange={(next) => setDrawComponents(next === true)}
+                                data-testid="db-draw-components"
+                              />
+                              <span className="min-w-0 text-sm">
+                                {t('project.hub.spreadsheet.dbDrawComponents')}
+                                <span className="mt-0.5 block text-xs text-muted-foreground">
+                                  {t('project.hub.spreadsheet.dbDrawComponentsHint')}
                                 </span>
                               </span>
                             </label>

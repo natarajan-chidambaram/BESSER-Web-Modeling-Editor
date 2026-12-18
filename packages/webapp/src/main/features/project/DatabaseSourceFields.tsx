@@ -11,6 +11,7 @@ import { dbResync, dbToDomainModel } from '../../shared/api/reverse';
 import type { MigrationSource } from './dataMigrationSession';
 import type { components } from '../../shared/api/generated/besser-openapi';
 import type { DeviationLimit, SourceImportDeviation } from '../../shared/types/project';
+import { COMPONENT_VIEW } from '../../shared/utils/applicationViewRequest';
 
 type DbImportRequest = components['schemas']['DbImportRequest'];
 type DiagramExportResponse = components['schemas']['DbImportResponse'];
@@ -50,6 +51,7 @@ export const migrationSourceOf = (value: DatabaseSourceValue): MigrationSource =
 
 /** The migrate choice as it applies: switched on and with data to migrate. */
 export const migratesData = (value: DatabaseSourceValue): boolean => Boolean(value.migrateData) && hasMigratableData(value);
+
 
 export const DEFAULT_DATABASE_SOURCE: DatabaseSourceValue = { kind: 'ddl', dialect: 'mysql', source: '' };
 
@@ -97,7 +99,7 @@ export const deviationsOf = (response: DiagramExportResponse): DatabaseDeviation
  */
 export async function requestDatabaseDiagram(value: DatabaseSourceValue, fallbackMessage: string) {
   try {
-    return await dbToDomainModel({ kind: value.kind, dialect: value.dialect, source: value.source.trim(), name: (value.fileName ?? DUMP_NAME).slice(0, MAX_NAME_CHARS) });
+    return await dbToDomainModel({ kind: value.kind, dialect: value.dialect, source: value.source.trim(), name: (value.fileName ?? DUMP_NAME).slice(0, MAX_NAME_CHARS), ...COMPONENT_VIEW });
   } catch (error) {
     throw new Error((error instanceof ApiError ? error.detail : undefined) ?? fallbackMessage);
   }
@@ -113,7 +115,7 @@ export async function requestDatabaseResync(
   try {
     return await dbResync({
       kind: value.kind, dialect: value.dialect, source: value.source.trim(),
-      name: (value.fileName ?? DUMP_NAME).slice(0, MAX_NAME_CHARS), base, ours,
+      name: (value.fileName ?? DUMP_NAME).slice(0, MAX_NAME_CHARS), base, ours, ...COMPONENT_VIEW,
     });
   } catch (error) {
     throw new Error((error instanceof ApiError ? error.detail : undefined) ?? fallbackMessage);
