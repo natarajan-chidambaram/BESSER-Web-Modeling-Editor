@@ -9,7 +9,7 @@ the relationships between them.
 Palette
 -------
 
-The palette on the left side of the editor contains various shapes and elements you can use to create your class diagram. These include **Classes** (with or without methods), **Abstract Classes**, **Interfaces**, **Enumerations**, and **OCL Constraints**. Other elements like **Associations**, **Generalizations**, and **Association Classes** can be added directly from the canvas.
+The palette on the left side of the editor contains various shapes and elements you can use to create your class diagram. These include **Classes** (with or without methods), **Enumerations**, and **OCL Constraints**. Other elements like **Associations**, **Generalizations**, and **Association Classes** can be added directly from the canvas.
 
 Getting Started
 ---------------
@@ -71,6 +71,20 @@ The range is shown on the attribute row, next to the ``{id}`` markers:
 *   ``+ code: int {id, 1..999}`` (an identifier with a range)
 
 The generators enforce the range, as they do a simple OCL invariant.
+
+**Maximum length (str only):**
+
+A ``str`` attribute can have an optional maximum length, such as a ``name`` of at
+most 50 characters. Open the attribute's options and fill in **Maximum length
+(optional)**, the field directly under **default value (optional)**. The field
+only appears for ``str`` attributes. An empty field means no limit (a plain
+``str``); only a whole number of at least 1 is accepted, and anything else is
+refused with a message. Changing the attribute's type to anything but ``str``
+clears the length.
+
+The length is shown in the type on the attribute row: ``+ name: str(50)``. The
+SQL, SQLAlchemy, Django, Pydantic, FastAPI backend, Spring, Supabase and JSON
+Schema generators enforce it (for example ``VARCHAR(50)`` in SQL).
 
 Method Format
 ~~~~~~~~~~~~~

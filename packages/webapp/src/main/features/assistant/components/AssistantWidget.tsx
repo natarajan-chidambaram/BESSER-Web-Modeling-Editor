@@ -7,7 +7,7 @@
  * diagram switching via route navigation.
  */
 
-import React, { useState, useEffect, useCallback, useRef } from 'react';
+import React, { useState, useEffect, useLayoutEffect, useCallback, useRef } from 'react';
 import { useTranslation } from 'react-i18next';
 import { useLocation, useNavigate } from 'react-router-dom';
 import { AlertTriangle, ArrowDown, Check, CircleHelp, Code, Flag, KeyRound, X } from 'lucide-react';
@@ -80,6 +80,11 @@ export const WELCOME_SUGGESTION_KEYS = [
   'assistant.welcome.suggestions.payment',
   'assistant.welcome.suggestions.stateMachine',
 ] as const;
+
+/** Width the open popup takes from the canvas's right edge, read by the notices in `WorkspaceShell`. */
+const ASSISTANT_PANEL_WIDTH_VAR = '--besser-assistant-panel-width';
+/** The popup's distance from that edge (`right-[15px]`). */
+const PANEL_EDGE_GAP = 15;
 
 /* ------------------------------------------------------------------ */
 /*  Props                                                              */
@@ -213,6 +218,22 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({ onAssistantGen
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [isVisible]);
 
+  /* ---- The notices on the canvas end where the open popup starts ---- */
+  useLayoutEffect(() => {
+    if (!isVisible) return;
+    const publish = () => {
+      const panel = containerRef.current?.querySelector<HTMLElement>('#assistant-widget-panel');
+      const width = panel ? panel.offsetWidth + PANEL_EDGE_GAP : 0;
+      document.documentElement.style.setProperty(ASSISTANT_PANEL_WIDTH_VAR, `${width}px`);
+    };
+    publish();
+    window.addEventListener('resize', publish);
+    return () => {
+      window.removeEventListener('resize', publish);
+      document.documentElement.style.setProperty(ASSISTANT_PANEL_WIDTH_VAR, '0px');
+    };
+  }, [isVisible]);
+
   /* ---- Opening moves focus into the composer ---- */
   useEffect(() => {
     if (!isVisible) return;
@@ -327,12 +348,8 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({ onAssistantGen
                   savedApiKey ? 'text-brand' : 'text-muted-foreground',
                 )}
                 onClick={() => setByokOpen(true)}
-                title={
-                  savedApiKey
-                    ? `Your ${savedApiKey.provider} API key is set — click to change or remove`
-                    : 'Use your own API key (assistant + generator)'
-                }
-                aria-label={savedApiKey ? 'API key set — click to change' : 'Use your own API key'}
+                title={savedApiKey ? t('assistant.chat.apiKeySet') : t('assistant.chat.useOwnApiKey')}
+                aria-label={savedApiKey ? t('assistant.chat.apiKeySet') : t('assistant.chat.useOwnApiKey')}
               >
                 <KeyRound className="size-3.5" />
                 {savedApiKey ? (
@@ -345,8 +362,8 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({ onAssistantGen
                 size="icon"
                 className="size-7 rounded-lg text-muted-foreground transition-colors hover:bg-brand/5 hover:text-foreground"
                 onClick={() => reportIssue()}
-                title="Report an issue — opens a pre-filled GitHub issue with this conversation's context"
-                aria-label="Report an issue"
+                title={t('assistant.chat.reportIssue')}
+                aria-label={t('assistant.chat.reportIssue')}
               >
                 <Flag className="size-3.5" />
               </Button>
@@ -438,7 +455,7 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({ onAssistantGen
                   onClick={() => setByokOpen(true)}
                 >
                   <KeyRound className="size-3.5" />
-                  Add your API key
+                  {t('assistant.chat.addApiKey')}
                 </Button>
               </div>
             )}
@@ -448,7 +465,7 @@ export const AssistantWidget: React.FC<AssistantWidgetProps> = ({ onAssistantGen
           {showScrollToBottom && (
             <button
               type="button"
-              aria-label="Scroll to bottom"
+              aria-label={t('assistant.chat.scrollToBottom', 'Scroll to bottom')}
               onClick={scrollMessagesToBottom}
               className="absolute bottom-3 right-4 z-10 rounded-full border border-border/60 bg-background/95 p-2 text-muted-foreground shadow-md backdrop-blur transition-colors hover:bg-muted hover:text-foreground animate-in fade-in-0 slide-in-from-bottom-1"
             >

@@ -15,6 +15,8 @@ export interface paths {
          * Github Login
          * @description Initiate GitHub OAuth flow.
          *
+         *     ``challenge`` is the base64url SHA-256 of a random verifier the browser keeps:
+         *     only that browser can exchange the result (``POST /auth/session``).
          *     Returns redirect URL to GitHub authorization page.
          */
         get: operations["github_login_besser_api_github_auth_login_get"];
@@ -37,11 +39,36 @@ export interface paths {
          * Github Callback
          * @description Handle GitHub OAuth callback.
          *
-         *     Exchange authorization code for access token.
+         *     Exchange authorization code for access token. Without a ``code`` (GitHub sends
+         *     ``error=access_denied`` when the user cancels) the user goes back to the editor
+         *     with ``?error=access_denied``.
          */
         get: operations["github_callback_besser_api_github_auth_callback_get"];
         put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/besser_api/github/auth/session": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Exchange Sign In Code
+         * @description Exchange the callback's one-time code for the session, in the browser that started the sign-in.
+         *
+         *     ``verifier`` must hash to the ``challenge`` sent to ``/auth/login``. The first attempt uses the code up;
+         *     a wrong, used or expired one answers 400. A refused attempt ends the session as a logout does.
+         */
+        post: operations["exchange_sign_in_code_besser_api_github_auth_session_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -930,141 +957,6 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
-    "/besser_api/reverse/db-to-domain-model": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Db To Domain Model Endpoint
-         * @description Recovers a class diagram from the schema of a live database (``kind=live``, only when the server
-         *     allows it) or of a ``.sql`` dump (``kind=ddl``). Each thing the model cannot hold (a length, an
-         *     index, a check, a view, ...) is a ``warnings`` entry: what is not listed is identical to the source.
-         *     ``trace`` links each database item to the model element recovered from it.
-         */
-        post: operations["db_to_domain_model_endpoint_besser_api_reverse_db_to_domain_model_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/besser_api/reverse/resync": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Db Resync Endpoint
-         * @description Reads the source again and merges what changed into the class diagram being edited. ``base`` is the diagram
-         *     the last import left, ``ours`` the one in the editor. ``changes`` lists what changed in the source by element id;
-         *     ``conflicts`` lists elements both sides changed differently (the user's version is kept). When nothing changed
-         *     in the source, ``ours`` is returned as is.
-         */
-        post: operations["db_resync_endpoint_besser_api_reverse_resync_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/besser_api/reverse/application-view": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Db Application View Endpoint
-         * @description View B (the application) after generation: the frontend and backend parts each generator that ran added, the
-         *     database with its ``schema`` and ``engine`` interfaces, and a ``trace`` dependency from each part to the class
-         *     model. When the import's pipeline diagram is sent, ``comparison`` lists the planned outputs that did not run
-         *     and the generators that ran without being planned.
-         */
-        post: operations["db_application_view_endpoint_besser_api_reverse_application_view_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/besser_api/reverse/migrate-data": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Db Migrate Data Endpoint
-         * @description Copies the rows of a live source database into a target database whose schema was generated from the
-         *     reviewed model (one-off, in one transaction: a failure writes nothing). Tables and columns are matched by name.
-         *     What cannot be carried over exactly is a ``warnings`` entry, not a failure; a target table that already holds
-         *     rows is skipped. Off unless the server allows live database access (``BESSER_DB_IMPORT_ALLOW_LIVE``).
-         */
-        post: operations["db_migrate_data_endpoint_besser_api_reverse_migrate_data_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/besser_api/reverse/export-data": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        get?: never;
-        put?: never;
-        /**
-         * Db Export Data Endpoint
-         * @description The data of an imported database as a ZIP for the generated application: ``data/seed.db`` (a ready SQLite
-         *     database) or ``data/seed.sql`` (INSERT statements for MySQL / PostgreSQL), written for the schema the SQL
-         *     generator makes from the class diagram, plus ``data/README.txt``. Nothing of the data is kept. The number of
-         *     values that did not carry over is in the ``X-Data-Warnings`` header and named in the README.
-         */
-        post: operations["db_export_data_endpoint_besser_api_reverse_export_data_post"];
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
-    "/besser_api/reverse/capabilities": {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        /**
-         * Db Capabilities Endpoint
-         * @description What this server lets the editor do with live databases: the editor hides the data-copy button when off.
-         */
-        get: operations["db_capabilities_endpoint_besser_api_reverse_capabilities_get"];
-        put?: never;
-        post?: never;
-        delete?: never;
-        options?: never;
-        head?: never;
-        patch?: never;
-        trace?: never;
-    };
     "/besser_api/kg/config": {
         parameters: {
             query?: never;
@@ -1826,6 +1718,28 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/besser_api/spec-driven/download/{run_id}/architecture": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Download Planned Architecture
+         * @description The Component diagram a run planned before writing code, for the editor to add to the project.
+         *
+         *     Kept as long as the run's download. 404 when the run is unknown or expired, or planned none.
+         */
+        get: operations["download_planned_architecture_besser_api_spec_driven_download__run_id__architecture_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/besser_api/run-principal": {
         parameters: {
             query?: never;
@@ -2203,6 +2117,141 @@ export interface paths {
          *         dict: Basic API information including available generators
          */
         get: operations["get_api_root_besser_api__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/besser_api/reverse/db-to-domain-model": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Db To Domain Model Endpoint
+         * @description Recovers a class diagram from the schema of a live database (``kind=live``, only when the server
+         *     allows it) or of a ``.sql`` dump (``kind=ddl``). Each thing the model cannot hold (a length, an
+         *     index, a check, a view, ...) is a ``warnings`` entry: what is not listed is identical to the source.
+         *     ``trace`` links each database item to the model element recovered from it.
+         */
+        post: operations["db_to_domain_model_endpoint_besser_api_reverse_db_to_domain_model_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/besser_api/reverse/resync": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Db Resync Endpoint
+         * @description Reads the source again and merges what changed into the class diagram being edited. ``base`` is the diagram
+         *     the last import left, ``ours`` the one in the editor. ``changes`` lists what changed in the source by element id;
+         *     ``conflicts`` lists elements both sides changed differently (the user's version is kept). When nothing changed
+         *     in the source, ``ours`` is returned as is.
+         */
+        post: operations["db_resync_endpoint_besser_api_reverse_resync_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/besser_api/reverse/application-view": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Db Application View Endpoint
+         * @description View B (the application) after generation: the frontend and backend parts each generator that ran added, the
+         *     database with its ``schema`` and ``engine`` interfaces, and a ``trace`` dependency from each part to the class
+         *     model. When the import's pipeline diagram is sent, ``comparison`` lists the planned outputs that did not run
+         *     and the generators that ran without being planned.
+         */
+        post: operations["db_application_view_endpoint_besser_api_reverse_application_view_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/besser_api/reverse/migrate-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Db Migrate Data Endpoint
+         * @description Copies the rows of a live source database into a target database whose schema was generated from the
+         *     reviewed model (one-off, in one transaction: a failure writes nothing). Tables and columns are matched by name.
+         *     What cannot be carried over exactly is a ``warnings`` entry, not a failure; a target table that already holds
+         *     rows is skipped. Off unless the server allows live database access (``BESSER_DB_IMPORT_ALLOW_LIVE``).
+         */
+        post: operations["db_migrate_data_endpoint_besser_api_reverse_migrate_data_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/besser_api/reverse/export-data": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /**
+         * Db Export Data Endpoint
+         * @description The data of an imported database as a ZIP for the generated application: ``data/seed.db`` (a ready SQLite
+         *     database) or ``data/seed.sql`` (INSERT statements for MySQL / PostgreSQL), written for the schema the SQL
+         *     generator makes from the class diagram, plus ``data/README.txt``. Nothing of the data is kept. The number of
+         *     values that did not carry over is in the ``X-Data-Warnings`` header and named in the README.
+         */
+        post: operations["db_export_data_endpoint_besser_api_reverse_export_data_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/besser_api/reverse/capabilities": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /**
+         * Db Capabilities Endpoint
+         * @description What this server lets the editor do with live databases: the editor hides the data-copy button when off.
+         */
+        get: operations["db_capabilities_endpoint_besser_api_reverse_capabilities_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2911,6 +2960,23 @@ export interface components {
              * @enum {string}
              */
             deployment_type: "webapp" | "chatbot";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "pushed" | "merged" | "conflict";
+            /** Branch */
+            branch: string;
+            /** Conflict Branch */
+            conflict_branch: string | null;
+            /** Commit Sha */
+            commit_sha: string;
+            /** Own Commit Sha */
+            own_commit_sha: string;
+            /** Warnings */
+            warnings: string[];
+            /** Missing Elements */
+            missing_elements: string[];
         };
         /**
          * DeploymentUrls
@@ -2979,6 +3045,8 @@ export interface components {
             referenceDiagramData?: {
                 [key: string]: unknown;
             } | null;
+            /** Plannedby */
+            plannedBy?: string | null;
             /** References */
             references?: {
                 [key: string]: string;
@@ -3202,6 +3270,18 @@ export interface components {
              * @default false
              */
             truncated: boolean;
+        };
+        /**
+         * GitHubSessionResponse
+         * @description The session a sign-in code was exchanged for.
+         */
+        GitHubSessionResponse: {
+            /** Session Id */
+            session_id: string;
+            /** Username */
+            username: string;
+            /** Avatar Url */
+            avatar_url: string | null;
         };
         /** GoLiveRequest */
         GoLiveRequest: {
@@ -3455,6 +3535,8 @@ export interface components {
             referenceDiagramData?: {
                 [key: string]: unknown;
             } | null;
+            /** Plannedby */
+            plannedBy?: string | null;
             /** References */
             references?: {
                 [key: string]: string;
@@ -3728,6 +3810,22 @@ export interface components {
             pull_request_url: string | null;
             /** Pull Request State */
             pull_request_state: ("open" | "closed" | "merged") | null;
+        };
+        /**
+         * PlannedDiagramResponse
+         * @description A Component diagram a run planned, with the fields the project keeps of it.
+         */
+        PlannedDiagramResponse: {
+            /** Id */
+            id: string;
+            /** Title */
+            title: string;
+            /** Model */
+            model: {
+                [key: string]: unknown;
+            };
+            /** Plannedby */
+            plannedBy: string;
         };
         /**
          * PlannedVsActualResult
@@ -4083,6 +4181,15 @@ export interface components {
             name?: string | null;
         };
         /**
+         * RunArchitectureResponse
+         * @description Body of ``GET /besser_api/spec-driven/download/{run_id}/architecture``.
+         */
+        RunArchitectureResponse: {
+            /** Run Id */
+            run_id: string;
+            diagram: components["schemas"]["PlannedDiagramResponse"];
+        };
+        /**
          * RunModelResponse
          * @description Body of ``GET /besser_api/spec-driven/download/{run_id}/model``.
          */
@@ -4222,6 +4329,16 @@ export interface components {
             customUrlAllowed: boolean;
         };
         /**
+         * SignInCodeRequest
+         * @description Body of ``POST /auth/session``.
+         */
+        SignInCodeRequest: {
+            /** Code */
+            code: string;
+            /** Verifier */
+            verifier: string;
+        };
+        /**
          * SimulationLimitsResponse
          * @description Resource limits and quota settings that apply to a simulation session.
          */
@@ -4355,6 +4472,10 @@ export interface components {
          *         Whether the project records traces (opt-in, off by default). Only
          *         then does the run build its trace, send it as ``done.trace`` and ship
          *         it in the ZIP.
+         *     planArchitecture
+         *         Whether the run first plans the app's architecture, hands it over as a
+         *         Component diagram (``done.architecture``) and writes the code to it
+         *         (opt-in per project, off by default; one more model call).
          */
         SmartGenerateRequest: {
             project: components["schemas"]["ProjectInput"];
@@ -4374,6 +4495,11 @@ export interface components {
              * @default false
              */
             traceabilityEnabled: boolean;
+            /**
+             * Planarchitecture
+             * @default false
+             */
+            planArchitecture: boolean;
             /** Api Key */
             api_key?: string | null;
             /**
@@ -4711,6 +4837,8 @@ export interface components {
             referenceDiagramData?: {
                 [key: string]: unknown;
             } | null;
+            /** Plannedby */
+            plannedBy?: string | null;
             /** References */
             references?: {
                 [key: string]: string;
@@ -4869,7 +4997,9 @@ export type $defs = Record<string, never>;
 export interface operations {
     github_login_besser_api_github_auth_login_get: {
         parameters: {
-            query?: never;
+            query?: {
+                challenge?: string | null;
+            };
             header?: never;
             path?: never;
             cookie?: never;
@@ -4883,15 +5013,24 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
     };
     github_callback_besser_api_github_auth_callback_get: {
         parameters: {
-            query: {
-                code: string;
-                state: string;
+            query?: {
+                code?: string | null;
+                state?: string | null;
             };
             header?: never;
             path?: never;
@@ -4906,6 +5045,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    exchange_sign_in_code_besser_api_github_auth_session_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SignInCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GitHubSessionResponse"];
                 };
             };
             /** @description Validation Error */
@@ -6277,191 +6449,6 @@ export interface operations {
             };
         };
     };
-    db_to_domain_model_endpoint_besser_api_reverse_db_to_domain_model_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DbImportRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DbImportResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    db_resync_endpoint_besser_api_reverse_resync_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DbResyncRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DbResyncResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    db_application_view_endpoint_besser_api_reverse_application_view_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["ApplicationViewRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["ApplicationViewResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    db_migrate_data_endpoint_besser_api_reverse_migrate_data_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DbDataMigrationRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["DbDataMigrationResponse"];
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    db_export_data_endpoint_besser_api_reverse_export_data_post: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody: {
-            content: {
-                "application/json": components["schemas"]["DbDataExportRequest"];
-            };
-        };
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/zip": unknown;
-                };
-            };
-            /** @description Validation Error */
-            422: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": components["schemas"]["HTTPValidationError"];
-                };
-            };
-        };
-    };
-    db_capabilities_endpoint_besser_api_reverse_capabilities_get: {
-        parameters: {
-            query?: never;
-            header?: never;
-            path?: never;
-            cookie?: never;
-        };
-        requestBody?: never;
-        responses: {
-            /** @description Successful Response */
-            200: {
-                headers: {
-                    [name: string]: unknown;
-                };
-                content: {
-                    "application/json": unknown;
-                };
-            };
-        };
-    };
     get_kg_config_besser_api_kg_config_get: {
         parameters: {
             query?: never;
@@ -7354,6 +7341,41 @@ export interface operations {
             };
         };
     };
+    download_planned_architecture_besser_api_spec_driven_download__run_id__architecture_get: {
+        parameters: {
+            query?: never;
+            header?: {
+                /** @description The principal POST /besser_api/run-principal minted for this client */
+                "X-BESSER-Principal"?: string | null;
+            };
+            path: {
+                /** @description Hex run ID of a `done` SSE event whose `architecture` carried a `url` */
+                run_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RunArchitectureResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     mint_run_principal_besser_api_run_principal_post: {
         parameters: {
             query?: never;
@@ -7830,6 +7852,191 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["ApiInfoResponse"];
+                };
+            };
+        };
+    };
+    db_to_domain_model_endpoint_besser_api_reverse_db_to_domain_model_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DbImportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DbImportResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    db_resync_endpoint_besser_api_reverse_resync_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DbResyncRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DbResyncResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    db_application_view_endpoint_besser_api_reverse_application_view_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ApplicationViewRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ApplicationViewResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    db_migrate_data_endpoint_besser_api_reverse_migrate_data_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DbDataMigrationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["DbDataMigrationResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    db_export_data_endpoint_besser_api_reverse_export_data_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DbDataExportRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/zip": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    db_capabilities_endpoint_besser_api_reverse_capabilities_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
         };

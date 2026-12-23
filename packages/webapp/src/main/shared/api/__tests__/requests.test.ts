@@ -41,6 +41,7 @@ import {
   createRepoForProject,
   deployToGitHub,
   fetchGitHubFile,
+  exchangeGitHubSignInCode,
   fetchRawGitHubFile,
   getGitHubAuthStatus,
   getStarStatus,
@@ -133,6 +134,14 @@ describe('conversion', () => {
     await getProjectJsonModel(file);
     expect(lastCall()[0]).toBe(`${BACKEND_URL}/get-project-json-model`);
     expect(formEntries(lastCall()[1]).map(([name]) => name)).toEqual(['buml_file']);
+  });
+
+  it('sends the diagram a B-UML file updates as existing_model', async () => {
+    const existing = { version: '4.0.0', type: 'ClassDiagram', title: 'Shop', nodes: [], edges: [], assessments: {} };
+    await getJsonModel(new File(['x'], 'shop.py'), existing as unknown as Parameters<typeof getJsonModel>[1]);
+    const entries = formEntries(lastCall()[1]);
+    expect(entries.map(([name]) => name)).toEqual(['buml_file', 'existing_model']);
+    expect(entries[1][1]).toBe(JSON.stringify(existing));
   });
 
   it('uploads every spreadsheet as files', async () => {
@@ -493,6 +502,14 @@ describe('github sign-in and star', () => {
     expect(lastCall()).toEqual([`${BACKEND_URL}/github/star`, { method: 'PUT', headers: { 'X-GitHub-Session': 'sess' } }]);
     await setStarred('sess', false);
     expect(lastCall()).toEqual([`${BACKEND_URL}/github/star`, { method: 'DELETE', headers: { 'X-GitHub-Session': 'sess' } }]);
+  });
+
+  it('exchanges a sign-in code in the body, never in the URL', async () => {
+    await exchangeGitHubSignInCode('code', 'verifier');
+    expect(lastCall()).toEqual([
+      `${BACKEND_URL}/github/auth/session`,
+      { method: 'POST', headers: JSON_ONLY, body: '{"code":"code","verifier":"verifier"}', signal: SIGNAL },
+    ]);
   });
 
   it('logs out by session id in the body', async () => {

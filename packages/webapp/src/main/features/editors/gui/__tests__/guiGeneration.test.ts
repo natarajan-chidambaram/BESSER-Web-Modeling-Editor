@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import {
-  columnsOfClass, generatedPageId, methodsWithoutButton, planGeneration, reconcileColumns,
+  columnsOfClass, methodsWithoutButton, planGeneration, reconcileColumns,
 } from '../guiGeneration';
 import type { GeneratedClassParts } from '../guiGeneration';
 
@@ -101,9 +101,5 @@ describe('planGeneration', () => {
 
   it('never matches a page the user built', () => {
     expect(planGeneration([{ pageId: 'mine' }], ['customer'])).toEqual({ create: ['customer'], update: [] });
-  });
-
-  it('names the page of a class from its id', () => {
-    expect(generatedPageId('db:table:customer')).toBe('page-db:table:customer');
   });
 });

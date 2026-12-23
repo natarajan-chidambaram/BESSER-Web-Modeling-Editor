@@ -54,6 +54,7 @@ const baseProps = (overrides: Partial<React.ComponentProps<typeof GeneratorConfi
   agentVariantOptions: [],
   selectedAgentVariantId: '',
   agentGenerationMode: 'selected' as any,
+  qiskitProvider: 'ibm' as const,
   qiskitBackend: 'aer_simulator' as const,
   qiskitShots: 1024,
   forecasterConfig: { ...DEFAULT_FORECASTER_CONFIG },
@@ -73,6 +74,7 @@ const baseProps = (overrides: Partial<React.ComponentProps<typeof GeneratorConfi
   onSourceLanguageChange: vi.fn(),
   onPendingAgentLanguageChange: vi.fn(),
   onSelectedAgentLanguagesChange: vi.fn(),
+  onQiskitProviderChange: vi.fn(),
   onQiskitBackendChange: vi.fn(),
   onQiskitShotsChange: vi.fn(),
   onAgentModeChange: vi.fn(),
@@ -89,6 +91,7 @@ const baseProps = (overrides: Partial<React.ComponentProps<typeof GeneratorConfi
   onAgentGenerate: vi.fn(),
   onQiskitGenerate: vi.fn(),
   onWebAppGenerate: vi.fn(),
+  onWebAppOpenClassEditor: vi.fn(),
   ...overrides,
 });
 

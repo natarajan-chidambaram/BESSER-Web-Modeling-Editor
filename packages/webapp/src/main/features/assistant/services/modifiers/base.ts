@@ -98,6 +98,8 @@ export interface ModificationChanges {
   // Optional value range of an int / float attribute (`null`: not given, as for the flags)
   minValue?: number | null;
   maxValue?: number | null;
+  // Optional maximum length of a str attribute (`null`: not given)
+  maxLength?: number | null;
   // User-profile: metamodel class icon SVG for add_object (renders a UserModelIcon child)
   icon?: string;
   // User-profile criterion operator ('<' | '<=' | '==' | '>=' | '>')
@@ -117,6 +119,7 @@ export interface ModificationChanges {
     isId?: boolean;
     minValue?: number | null;
     maxValue?: number | null;
+    maxLength?: number | null;
   }>;
   methods?: Array<{
     name: string;
@@ -394,6 +397,45 @@ export class ModifierHelpers {
       if (hit) return hit;
     }
     return undefined;
+  }
+
+  /**
+   * Remove the link between two boxes, whichever way it was drawn; `label` picks one of several.
+   * Without both boxes nothing changes; `applyChange` tells whether an earlier change removed the link.
+   */
+  static removeLinkBetween(
+    model: BESSERModel,
+    source: BesserNode | undefined,
+    target: BesserNode | undefined,
+    label?: string | null,
+  ): BESSERModel {
+    if (!source || !target) return model;
+    const nameOf = (item: { data?: unknown }) => String((item.data as any)?.name ?? '');
+    const links = ModifierHelpers.edges(model).filter(
+      (e) => (e.source === source.id && e.target === target.id) || (e.source === target.id && e.target === source.id),
+    );
+    if (links.length === 0) throw new Error(`No link between '${nameOf(source)}' and '${nameOf(target)}'.`);
+    const link = links.find((e) => label && nameOf(e).toLowerCase() === label.trim().toLowerCase()) ??
+      (links.length === 1 ? links[0] : undefined);
+    if (!link) {
+      throw new Error(
+        `Several links between '${nameOf(source)}' and '${nameOf(target)}': ${links.map(nameOf).join(', ')}. Name one.`,
+      );
+    }
+    model.edges = ModifierHelpers.edges(model).filter((e) => e !== link);
+    return model;
+  }
+
+  /** Moving an element into another container is not supported; naming the one it is in is fine. */
+  static refuseMove(model: BESSERModel, node: BesserNode, owner: string | null | undefined): void {
+    if (!owner) return;
+    const wanted = owner.trim().toLowerCase();
+    let parent = node.parentId ? ModifierHelpers.findNodeById(model, node.parentId) : undefined;
+    for (let depth = 0; parent && depth < 64; depth++) {
+      if (parent.id === owner || String(parent.data?.name ?? '').trim().toLowerCase() === wanted) return;
+      parent = parent.parentId ? ModifierHelpers.findNodeById(model, parent.parentId) : undefined;
+    }
+    throw new Error(`'${node.data?.name}' cannot be moved into '${owner}' from the chat; drag it there on the canvas.`);
   }
 
   /** Grow a child's parent node so the child, plus `padding`, stays inside it. */

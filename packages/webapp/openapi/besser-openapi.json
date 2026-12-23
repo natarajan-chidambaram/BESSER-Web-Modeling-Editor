@@ -12,14 +12,43 @@
           "GitHub OAuth"
         ],
         "summary": "Github Login",
-        "description": "Initiate GitHub OAuth flow.\n\nReturns redirect URL to GitHub authorization page.",
+        "description": "Initiate GitHub OAuth flow.\n\n``challenge`` is the base64url SHA-256 of a random verifier the browser keeps:\nonly that browser can exchange the result (``POST /auth/session``).\nReturns redirect URL to GitHub authorization page.",
         "operationId": "github_login_besser_api_github_auth_login_get",
+        "parameters": [
+          {
+            "name": "challenge",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "pattern": "^[A-Za-z0-9_-]{43}$"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Challenge"
+            }
+          }
+        ],
         "responses": {
           "200": {
             "description": "Successful Response",
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
               }
             }
           }
@@ -32,24 +61,38 @@
           "GitHub OAuth"
         ],
         "summary": "Github Callback",
-        "description": "Handle GitHub OAuth callback.\n\nExchange authorization code for access token.",
+        "description": "Handle GitHub OAuth callback.\n\nExchange authorization code for access token. Without a ``code`` (GitHub sends\n``error=access_denied`` when the user cancels) the user goes back to the editor\nwith ``?error=access_denied``.",
         "operationId": "github_callback_besser_api_github_auth_callback_get",
         "parameters": [
           {
             "name": "code",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
-              "type": "string",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "Code"
             }
           },
           {
             "name": "state",
             "in": "query",
-            "required": true,
+            "required": false,
             "schema": {
-              "type": "string",
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
               "title": "State"
             }
           }
@@ -60,6 +103,48 @@
             "content": {
               "application/json": {
                 "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/besser_api/github/auth/session": {
+      "post": {
+        "tags": [
+          "GitHub OAuth"
+        ],
+        "summary": "Exchange Sign In Code",
+        "description": "Exchange the callback's one-time code for the session, in the browser that started the sign-in.\n\n``verifier`` must hash to the ``challenge`` sent to ``/auth/login``. The first attempt uses the code up;\na wrong, used or expired one answers 400. A refused attempt ends the session as a logout does.",
+        "operationId": "exchange_sign_in_code_besser_api_github_auth_session_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SignInCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GitHubSessionResponse"
+                }
               }
             }
           },
@@ -2393,232 +2478,6 @@
         }
       }
     },
-    "/besser_api/reverse/db-to-domain-model": {
-      "post": {
-        "tags": [
-          "reverse engineering"
-        ],
-        "summary": "Db To Domain Model Endpoint",
-        "description": "Recovers a class diagram from the schema of a live database (``kind=live``, only when the server\nallows it) or of a ``.sql`` dump (``kind=ddl``). Each thing the model cannot hold (a length, an\nindex, a check, a view, ...) is a ``warnings`` entry: what is not listed is identical to the source.\n``trace`` links each database item to the model element recovered from it.",
-        "operationId": "db_to_domain_model_endpoint_besser_api_reverse_db_to_domain_model_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DbImportRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DbImportResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/besser_api/reverse/resync": {
-      "post": {
-        "tags": [
-          "reverse engineering"
-        ],
-        "summary": "Db Resync Endpoint",
-        "description": "Reads the source again and merges what changed into the class diagram being edited. ``base`` is the diagram\nthe last import left, ``ours`` the one in the editor. ``changes`` lists what changed in the source by element id;\n``conflicts`` lists elements both sides changed differently (the user's version is kept). When nothing changed\nin the source, ``ours`` is returned as is.",
-        "operationId": "db_resync_endpoint_besser_api_reverse_resync_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DbResyncRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DbResyncResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/besser_api/reverse/application-view": {
-      "post": {
-        "tags": [
-          "reverse engineering"
-        ],
-        "summary": "Db Application View Endpoint",
-        "description": "View B (the application) after generation: the frontend and backend parts each generator that ran added, the\ndatabase with its ``schema`` and ``engine`` interfaces, and a ``trace`` dependency from each part to the class\nmodel. When the import's pipeline diagram is sent, ``comparison`` lists the planned outputs that did not run\nand the generators that ran without being planned.",
-        "operationId": "db_application_view_endpoint_besser_api_reverse_application_view_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/ApplicationViewRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/ApplicationViewResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/besser_api/reverse/migrate-data": {
-      "post": {
-        "tags": [
-          "reverse engineering"
-        ],
-        "summary": "Db Migrate Data Endpoint",
-        "description": "Copies the rows of a live source database into a target database whose schema was generated from the\nreviewed model (one-off, in one transaction: a failure writes nothing). Tables and columns are matched by name.\nWhat cannot be carried over exactly is a ``warnings`` entry, not a failure; a target table that already holds\nrows is skipped. Off unless the server allows live database access (``BESSER_DB_IMPORT_ALLOW_LIVE``).",
-        "operationId": "db_migrate_data_endpoint_besser_api_reverse_migrate_data_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DbDataMigrationRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/DbDataMigrationResponse"
-                }
-              }
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/besser_api/reverse/export-data": {
-      "post": {
-        "tags": [
-          "reverse engineering"
-        ],
-        "summary": "Db Export Data Endpoint",
-        "description": "The data of an imported database as a ZIP for the generated application: ``data/seed.db`` (a ready SQLite\ndatabase) or ``data/seed.sql`` (INSERT statements for MySQL / PostgreSQL), written for the schema the SQL\ngenerator makes from the class diagram, plus ``data/README.txt``. Nothing of the data is kept. The number of\nvalues that did not carry over is in the ``X-Data-Warnings`` header and named in the README.",
-        "operationId": "db_export_data_endpoint_besser_api_reverse_export_data_post",
-        "requestBody": {
-          "content": {
-            "application/json": {
-              "schema": {
-                "$ref": "#/components/schemas/DbDataExportRequest"
-              }
-            }
-          },
-          "required": true
-        },
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/zip": {}
-            }
-          },
-          "422": {
-            "description": "Validation Error",
-            "content": {
-              "application/json": {
-                "schema": {
-                  "$ref": "#/components/schemas/HTTPValidationError"
-                }
-              }
-            }
-          }
-        }
-      }
-    },
-    "/besser_api/reverse/capabilities": {
-      "get": {
-        "tags": [
-          "reverse engineering"
-        ],
-        "summary": "Db Capabilities Endpoint",
-        "description": "What this server lets the editor do with live databases: the editor hides the data-copy button when off.",
-        "operationId": "db_capabilities_endpoint_besser_api_reverse_capabilities_get",
-        "responses": {
-          "200": {
-            "description": "Successful Response",
-            "content": {
-              "application/json": {
-                "schema": {}
-              }
-            }
-          }
-        }
-      }
-    },
     "/besser_api/kg/config": {
       "get": {
         "tags": [
@@ -3972,6 +3831,70 @@
         }
       }
     },
+    "/besser_api/spec-driven/download/{run_id}/architecture": {
+      "get": {
+        "tags": [
+          "spec-driven"
+        ],
+        "summary": "Download Planned Architecture",
+        "description": "The Component diagram a run planned before writing code, for the editor to add to the project.\n\nKept as long as the run's download. 404 when the run is unknown or expired, or planned none.",
+        "operationId": "download_planned_architecture_besser_api_spec_driven_download__run_id__architecture_get",
+        "parameters": [
+          {
+            "name": "run_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "pattern": "^[a-f0-9]{32}$",
+              "description": "Hex run ID of a `done` SSE event whose `architecture` carried a `url`",
+              "title": "Run Id"
+            },
+            "description": "Hex run ID of a `done` SSE event whose `architecture` carried a `url`"
+          },
+          {
+            "name": "X-BESSER-Principal",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The principal POST /besser_api/run-principal minted for this client",
+              "title": "X-Besser-Principal"
+            },
+            "description": "The principal POST /besser_api/run-principal minted for this client"
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RunArchitectureResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/besser_api/run-principal": {
       "post": {
         "tags": [
@@ -4772,6 +4695,232 @@
                 "schema": {
                   "$ref": "#/components/schemas/ApiInfoResponse"
                 }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/besser_api/reverse/db-to-domain-model": {
+      "post": {
+        "tags": [
+          "reverse engineering"
+        ],
+        "summary": "Db To Domain Model Endpoint",
+        "description": "Recovers a class diagram from the schema of a live database (``kind=live``, only when the server\nallows it) or of a ``.sql`` dump (``kind=ddl``). Each thing the model cannot hold (a length, an\nindex, a check, a view, ...) is a ``warnings`` entry: what is not listed is identical to the source.\n``trace`` links each database item to the model element recovered from it.",
+        "operationId": "db_to_domain_model_endpoint_besser_api_reverse_db_to_domain_model_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DbImportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DbImportResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/besser_api/reverse/resync": {
+      "post": {
+        "tags": [
+          "reverse engineering"
+        ],
+        "summary": "Db Resync Endpoint",
+        "description": "Reads the source again and merges what changed into the class diagram being edited. ``base`` is the diagram\nthe last import left, ``ours`` the one in the editor. ``changes`` lists what changed in the source by element id;\n``conflicts`` lists elements both sides changed differently (the user's version is kept). When nothing changed\nin the source, ``ours`` is returned as is.",
+        "operationId": "db_resync_endpoint_besser_api_reverse_resync_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DbResyncRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DbResyncResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/besser_api/reverse/application-view": {
+      "post": {
+        "tags": [
+          "reverse engineering"
+        ],
+        "summary": "Db Application View Endpoint",
+        "description": "View B (the application) after generation: the frontend and backend parts each generator that ran added, the\ndatabase with its ``schema`` and ``engine`` interfaces, and a ``trace`` dependency from each part to the class\nmodel. When the import's pipeline diagram is sent, ``comparison`` lists the planned outputs that did not run\nand the generators that ran without being planned.",
+        "operationId": "db_application_view_endpoint_besser_api_reverse_application_view_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApplicationViewRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ApplicationViewResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/besser_api/reverse/migrate-data": {
+      "post": {
+        "tags": [
+          "reverse engineering"
+        ],
+        "summary": "Db Migrate Data Endpoint",
+        "description": "Copies the rows of a live source database into a target database whose schema was generated from the\nreviewed model (one-off, in one transaction: a failure writes nothing). Tables and columns are matched by name.\nWhat cannot be carried over exactly is a ``warnings`` entry, not a failure; a target table that already holds\nrows is skipped. Off unless the server allows live database access (``BESSER_DB_IMPORT_ALLOW_LIVE``).",
+        "operationId": "db_migrate_data_endpoint_besser_api_reverse_migrate_data_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DbDataMigrationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DbDataMigrationResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/besser_api/reverse/export-data": {
+      "post": {
+        "tags": [
+          "reverse engineering"
+        ],
+        "summary": "Db Export Data Endpoint",
+        "description": "The data of an imported database as a ZIP for the generated application: ``data/seed.db`` (a ready SQLite\ndatabase) or ``data/seed.sql`` (INSERT statements for MySQL / PostgreSQL), written for the schema the SQL\ngenerator makes from the class diagram, plus ``data/README.txt``. Nothing of the data is kept. The number of\nvalues that did not carry over is in the ``X-Data-Warnings`` header and named in the README.",
+        "operationId": "db_export_data_endpoint_besser_api_reverse_export_data_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DbDataExportRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/zip": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/besser_api/reverse/capabilities": {
+      "get": {
+        "tags": [
+          "reverse engineering"
+        ],
+        "summary": "Db Capabilities Endpoint",
+        "description": "What this server lets the editor do with live databases: the editor hides the data-copy button when off.",
+        "operationId": "db_capabilities_endpoint_besser_api_reverse_capabilities_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           }
@@ -6088,6 +6237,52 @@
               "chatbot"
             ],
             "title": "Deployment Type"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "pushed",
+              "merged",
+              "conflict"
+            ],
+            "title": "Status"
+          },
+          "branch": {
+            "type": "string",
+            "title": "Branch"
+          },
+          "conflict_branch": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Conflict Branch"
+          },
+          "commit_sha": {
+            "type": "string",
+            "title": "Commit Sha"
+          },
+          "own_commit_sha": {
+            "type": "string",
+            "title": "Own Commit Sha"
+          },
+          "warnings": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Warnings"
+          },
+          "missing_elements": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Missing Elements"
           }
         },
         "type": "object",
@@ -6100,7 +6295,14 @@
           "files_uploaded",
           "message",
           "is_first_deploy",
-          "deployment_type"
+          "deployment_type",
+          "status",
+          "branch",
+          "conflict_branch",
+          "commit_sha",
+          "own_commit_sha",
+          "warnings",
+          "missing_elements"
         ],
         "title": "DeployToGitHubResponse",
         "description": "Response model for GitHub deployment."
@@ -6271,6 +6473,17 @@
               }
             ],
             "title": "Referencediagramdata"
+          },
+          "plannedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plannedby"
           },
           "references": {
             "anyOf": [
@@ -6809,6 +7022,37 @@
         ],
         "title": "GitHubReposListResponse",
         "description": "Response for list of repositories."
+      },
+      "GitHubSessionResponse": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "avatar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "username",
+          "avatar_url"
+        ],
+        "title": "GitHubSessionResponse",
+        "description": "The session a sign-in code was exchanged for."
       },
       "GoLiveRequest": {
         "properties": {
@@ -7399,6 +7643,17 @@
               }
             ],
             "title": "Referencediagramdata"
+          },
+          "plannedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plannedby"
           },
           "references": {
             "anyOf": [
@@ -8093,6 +8348,36 @@
         ],
         "title": "PendingChangeStatus",
         "description": "Where a save or push that did not land on the branch stands."
+      },
+      "PlannedDiagramResponse": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "model": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Model"
+          },
+          "plannedBy": {
+            "type": "string",
+            "title": "Plannedby"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "model",
+          "plannedBy"
+        ],
+        "title": "PlannedDiagramResponse",
+        "description": "A Component diagram a run planned, with the fields the project keeps of it."
       },
       "PlannedVsActualResult": {
         "properties": {
@@ -8896,6 +9181,24 @@
         "title": "ResyncConflict",
         "description": "An element both the source and the user changed differently; the user's version is kept."
       },
+      "RunArchitectureResponse": {
+        "properties": {
+          "run_id": {
+            "type": "string",
+            "title": "Run Id"
+          },
+          "diagram": {
+            "$ref": "#/components/schemas/PlannedDiagramResponse"
+          }
+        },
+        "type": "object",
+        "required": [
+          "run_id",
+          "diagram"
+        ],
+        "title": "RunArchitectureResponse",
+        "description": "Body of ``GET /besser_api/spec-driven/download/{run_id}/architecture``."
+      },
       "RunModelResponse": {
         "properties": {
           "run_id": {
@@ -9206,6 +9509,27 @@
         "title": "SdmxProvidersResponse",
         "description": "The preset providers, and whether a custom SDMX API URL is accepted."
       },
+      "SignInCodeRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Code"
+          },
+          "verifier": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Verifier"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "verifier"
+        ],
+        "title": "SignInCodeRequest",
+        "description": "Body of ``POST /auth/session``."
+      },
       "SimulationLimitsResponse": {
         "properties": {
           "memoryMb": {
@@ -9489,6 +9813,11 @@
             "title": "Traceabilityenabled",
             "default": false
           },
+          "planArchitecture": {
+            "type": "boolean",
+            "title": "Planarchitecture",
+            "default": false
+          },
           "api_key": {
             "anyOf": [
               {
@@ -9661,7 +9990,7 @@
           "instructions"
         ],
         "title": "SmartGenerateRequest",
-        "description": "Body of ``POST /besser_api/spec-driven/generate``.\n\nAttributes\n----------\nproject\n    The full ``ProjectInput`` payload (same shape as the existing\n    ``/generate-output-from-project`` endpoint).\ninstructions\n    Natural-language description of what to build. Typically refined\n    by the modeling agent before being sent.\napi_key\n    The user's Anthropic, OpenAI, Mistral, or Nebius Token Factory API\n    key. BYOK — sent only\n    in the POST body, never in the URL, never logged, never persisted.\nprovider\n    Which provider the key is for.\nllm_model\n    Optional model override (e.g. ``claude-sonnet-4-5``, ``gpt-4o``).\nmax_cost_usd\n    Soft cap for LLM spend in USD. Clamped to the server hard cap.\nmax_runtime_seconds\n    Soft cap for total wall-clock runtime. Clamped to the server hard cap.\nrequirements\n    Optional requirements the modeling assistant extracted from the\n    user's request. When given, the requirements ledger is built from\n    them instead of extracting its own, and each verdict names its\n    requirement's trace id. Left out, the run extracts them.\nfollowup_states_nothing_new\n    True when the modeling assistant judged that the newest message of\n    ``instructions`` (a retry, a fix) states nothing new: it does not stop\n    ``requirements`` from being used for the request before it.\nactorName\n    Optional name of the person starting the run (the project owner), the\n    Person the run's trace (``done.trace``) records besides the agent.\n    Left out, the trace names only the Spec-Driven Agent.\ntraceabilityEnabled\n    Whether the project records traces (opt-in, off by default). Only\n    then does the run build its trace, send it as ``done.trace`` and ship\n    it in the ZIP."
+        "description": "Body of ``POST /besser_api/spec-driven/generate``.\n\nAttributes\n----------\nproject\n    The full ``ProjectInput`` payload (same shape as the existing\n    ``/generate-output-from-project`` endpoint).\ninstructions\n    Natural-language description of what to build. Typically refined\n    by the modeling agent before being sent.\napi_key\n    The user's Anthropic, OpenAI, Mistral, or Nebius Token Factory API\n    key. BYOK — sent only\n    in the POST body, never in the URL, never logged, never persisted.\nprovider\n    Which provider the key is for.\nllm_model\n    Optional model override (e.g. ``claude-sonnet-4-5``, ``gpt-4o``).\nmax_cost_usd\n    Soft cap for LLM spend in USD. Clamped to the server hard cap.\nmax_runtime_seconds\n    Soft cap for total wall-clock runtime. Clamped to the server hard cap.\nrequirements\n    Optional requirements the modeling assistant extracted from the\n    user's request. When given, the requirements ledger is built from\n    them instead of extracting its own, and each verdict names its\n    requirement's trace id. Left out, the run extracts them.\nfollowup_states_nothing_new\n    True when the modeling assistant judged that the newest message of\n    ``instructions`` (a retry, a fix) states nothing new: it does not stop\n    ``requirements`` from being used for the request before it.\nactorName\n    Optional name of the person starting the run (the project owner), the\n    Person the run's trace (``done.trace``) records besides the agent.\n    Left out, the trace names only the Spec-Driven Agent.\ntraceabilityEnabled\n    Whether the project records traces (opt-in, off by default). Only\n    then does the run build its trace, send it as ``done.trace`` and ship\n    it in the ZIP.\nplanArchitecture\n    Whether the run first plans the app's architecture, hands it over as a\n    Component diagram (``done.architecture``) and writes the code to it\n    (opt-in per project, off by default; one more model call)."
       },
       "SmartPreviewModelSummaryResponse": {
         "properties": {
@@ -10351,6 +10680,17 @@
               }
             ],
             "title": "Referencediagramdata"
+          },
+          "plannedBy": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Plannedby"
           },
           "references": {
             "anyOf": [

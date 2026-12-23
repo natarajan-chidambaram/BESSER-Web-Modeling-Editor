@@ -36,6 +36,8 @@ export interface ClassifierMemberLike {
   minValue?: number | null
   /** Optional upper bound of an int / float attribute (inclusive). */
   maxValue?: number | null
+  /** Optional maximum number of characters of a str attribute. */
+  maxLength?: number | null
   // eslint-disable-next-line @typescript-eslint/no-explicit-any
   defaultValue?: any
   /**
@@ -173,6 +175,52 @@ export const rangePatchForTypeChange = (
   return patch
 }
 
+/* -------------------------------------------------------------------------- */
+/* Attribute maximum length (str only)                                         */
+/* -------------------------------------------------------------------------- */
+
+/** Only str attributes can carry a maximum length. */
+export const isLengthType = (attributeType: string | undefined): boolean =>
+  attributeType === "str"
+
+/** Whether a stored length is usable: a positive whole number. */
+const isLength = (value: unknown): value is number =>
+  typeof value === "number" && Number.isInteger(value) && value >= 1
+
+/**
+ * Read what the user typed into the Maximum length field.
+ * Returns `undefined` for an empty field (the length is cleared), `null`
+ * for an entry that is not accepted (not a positive whole number) and the
+ * number otherwise.
+ */
+export const parseMaxLength = (raw: string): number | null | undefined => {
+  const text = raw.trim()
+  if (text === "") return undefined
+  if (!/^\+?\d+$/.test(text)) return null
+  const value = Number(text)
+  return Number.isSafeInteger(value) && value >= 1 ? value : null
+}
+
+/**
+ * Patch to apply with a type change: the length is cleared (`undefined`)
+ * when the new type is not str. Empty when nothing changes.
+ */
+export const lengthPatchForTypeChange = (
+  member: Pick<ClassifierMemberLike, "maxLength">,
+  nextType: string | undefined
+): { maxLength?: undefined } =>
+  member.maxLength !== undefined &&
+  member.maxLength !== null &&
+  !isLengthType(nextType)
+    ? { maxLength: undefined }
+    : {}
+
+/** The attribute type as shown on a row: `str(50)` with a length, else the type. */
+export const formatAttributeType = (member: ClassifierMemberLike): string => {
+  const type = member.attributeType ?? ""
+  return isLengthType(type) && isLength(member.maxLength) ? `${type}(${member.maxLength})` : type
+}
+
 /**
  * Format an Object-diagram attribute row for canvas rendering.
  *
@@ -287,7 +335,7 @@ export const formatDisplayName = (
   if (mode === "ER") {
     if (bareName && member.attributeType) {
       const rangeSuffix = valueRange ? ` {${valueRange}}` : ""
-      return `${derivedPrefix}${bareName}${optionalMarker}: ${member.attributeType}${defaultSuffix}${rangeSuffix}`
+      return `${derivedPrefix}${bareName}${optionalMarker}: ${formatAttributeType(member)}${defaultSuffix}${rangeSuffix}`
     }
     return `${derivedPrefix}${bareName}${optionalMarker}${defaultSuffix}`
   }
@@ -309,7 +357,7 @@ export const formatDisplayName = (
       valueRange,
     ].filter(Boolean)
     const idSuffix = idMarkers.length > 0 ? ` {${idMarkers.join(", ")}}` : ""
-    return `${visSymbol} ${derivedPrefix}${bareName}${optionalMarker}: ${member.attributeType}${defaultSuffix}${idSuffix}`
+    return `${visSymbol} ${derivedPrefix}${bareName}${optionalMarker}: ${formatAttributeType(member)}${defaultSuffix}${idSuffix}`
   }
   // Fallback to name for backward compatibility or simple display
   return bareName
@@ -366,14 +414,62 @@ const formatMethodDisplayName = (
 /* Authoring helpers (class inspector inputs)                                  */
 /* -------------------------------------------------------------------------- */
 
+/** Letters that have no accent-free form under Unicode decomposition. */
+const LETTER_SPELLINGS: Record<string, string> = {
+  ß: "ss",
+  ẞ: "SS",
+  æ: "ae",
+  Æ: "AE",
+  œ: "oe",
+  Œ: "OE",
+  ø: "o",
+  Ø: "O",
+  ł: "l",
+  Ł: "L",
+  đ: "d",
+  Đ: "D",
+  ð: "d",
+  Ð: "D",
+  þ: "th",
+  Þ: "Th",
+  ı: "i",
+}
+
 /**
- * Strip everything that isn't a Python-identifier character. Mirrors the
- * v3 rename sanitiser (`uml-classifier-update.tsx:475`). Applied to what
- * remains of a name AFTER shorthand parsing — never to the raw input,
- * which would destroy the `+ name: type` markers.
+ * The Python identifier for a typed name: accents are dropped from their
+ * letter (`Prénom` -> `Prenom`), spaces and hyphens between words become `_`,
+ * anything else outside [a-zA-Z0-9_] is removed. Applied to what remains of a
+ * name AFTER shorthand parsing — never to the raw input, which would destroy
+ * the `+ name: type` markers.
  */
 export const sanitizeIdentifier = (raw: string): string =>
-  raw.replace(/[^a-zA-Z0-9_]/g, "")
+  raw
+    .replace(/\P{ASCII}/gu, (char) => LETTER_SPELLINGS[char] ?? char)
+    .normalize("NFD")
+    .replace(/[^a-zA-Z0-9_\s-]/g, "")
+    .replace(/^[\s-]+|[\s-]+$/g, "")
+    .replace(/[\s-]+/g, "_")
+
+/** A typed name of which no character can be kept (e.g. Cyrillic). */
+export const isUnusableName = (raw: string): boolean =>
+  raw.trim() !== "" && sanitizeIdentifier(raw) === ""
+
+const unquote = (text: string): string => text.replace(/^(['"])(.*)\1$/, "$2")
+
+const textBefore = (raw: string, end: RegExp): string =>
+  raw
+    .trim()
+    .replace(/^[+\-#~]\s*/, "")
+    .split(end, 1)[0]
+    .trim()
+
+/** The name in an attribute shorthand, as typed; a `(` is part of it. */
+export const attributeShorthandName = (raw: string): string =>
+  textBefore(raw, /[:=]/)
+
+/** The name in a method shorthand, as typed; a `=` is part of it. */
+export const methodShorthandName = (raw: string): string =>
+  textBefore(raw, /[:(]/)
 
 export interface ParsedAttributeInput {
   /** Sanitized bare identifier left after shorthand parsing. */
@@ -382,6 +478,8 @@ export interface ParsedAttributeInput {
   visibility?: Visibility
   /** Only set when the input carried a `: <type>` suffix (normalized). */
   attributeType?: string
+  /** Only set when a value follows `=`; without its quotes. */
+  defaultValue?: string
 }
 
 /**
@@ -393,7 +491,11 @@ export interface ParsedAttributeInput {
  * committing a plain identifier never clobbers the structured fields
  * already stored on the row.
  */
-export const parseAttributeInput = (raw: string): ParsedAttributeInput => {
+export const parseAttributeInput = (
+  raw: string,
+  /** Type the row has when the input names none. */
+  currentType?: string
+): ParsedAttributeInput => {
   const trimmed = raw.trim()
   let visibility: Visibility | undefined
   let rest = trimmed
@@ -402,17 +504,24 @@ export const parseAttributeInput = (raw: string): ParsedAttributeInput => {
     visibility = SYMBOL_TO_VISIBILITY[visibilityMatch[1]]
     rest = trimmed.substring(visibilityMatch[0].length)
   }
-  let name = rest
+  const [head, ...defaultParts] = rest.split("=")
+  let defaultValue = unquote(defaultParts.join("=").trim())
+  let name = head
   let attributeType: string | undefined
-  const typeMatch = rest.match(/^([^:]+):\s*(.+)$/)
+  const typeMatch = head.trimEnd().match(/^([^:]+):\s*(.+)$/)
   if (typeMatch) {
     name = typeMatch[1]
     attributeType = normalizeType(typeMatch[2].trim())
+  }
+  // The default-value menu of a bool holds "true" and "false".
+  if ((attributeType ?? currentType) === "bool" && /^(true|false)$/i.test(defaultValue)) {
+    defaultValue = defaultValue.toLowerCase()
   }
   return {
     name: sanitizeIdentifier(name),
     ...(visibility && { visibility }),
     ...(attributeType !== undefined && { attributeType }),
+    ...(defaultValue && { defaultValue }),
   }
 }
 
@@ -443,7 +552,7 @@ export interface ParsedMethodInput {
  * type (quotes stripped). `keepSelf: false` drops `self`, mirroring the v3
  * def-line extraction (`uml-classifier-method-update.tsx:268-276`).
  */
-const parseParameterList = (
+export const parseParameterList = (
   raw: string,
   keepSelf: boolean
 ): ParsedMethodParameter[] =>
@@ -452,10 +561,7 @@ const parseParameterList = (
     .filter((p) => p.length > 0 && (keepSelf || p !== "self"))
     .map((p) => {
       const [head, ...defaultParts] = splitTopLevel(p, "=")
-      const defaultValue = defaultParts
-        .join("=")
-        .trim()
-        .replace(/^(['"])(.*)\1$/, "$2")
+      const defaultValue = unquote(defaultParts.join("=").trim())
       const colonIdx = head.indexOf(":")
       const ptype = colonIdx >= 0 ? head.substring(colonIdx + 1).trim() : ""
       return {

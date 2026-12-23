@@ -21,6 +21,13 @@ Usage
 3.  **Style Elements**: Select an element on the canvas and use the Style Manager to adjust its appearance.
 4.  **Preview**: Switch to preview mode to see how your interface behaves.
 
+Default Screens
+---------------
+
+**Generate GUI** replaces the GUI's pages with one page per class of the class diagram: a navigation panel, a table of the class's records and a button per method. The panel shows the project's name, or the class diagram's title while the project still has its default name. On a phone the panel becomes a header above the content. The pages share one set of ``.screen-*`` class rules for their layout and colours.
+
+Once the GUI has pages that Generate GUI wrote, running it again keeps them and changes only what the class diagram changed: a class without a page gets one (and the pages already there link to it), a new attribute or association end becomes a column, and a new method becomes a button. A column the generator wrote is replaced when its attribute changed, so the class diagram wins for that column. A column whose attribute was deleted stays, and the editor says so. Pages you built yourself, and everything else on a generated page, are left alone. A GUI without generated pages is replaced as described above.
+
 Navigation Map
 --------------
 

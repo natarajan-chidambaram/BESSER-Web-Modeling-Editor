@@ -9,6 +9,8 @@
  * own), is left as it is.
  */
 
+import { readableLabel } from './utils/displayNames';
+
 /** Attribute on a generated page's main element: the id of the class the page was built from. */
 export const GENERATED_CLASS_ATTR = 'data-generated-class';
 /** Attribute on the navigation links container of a generated page, to add a link for a class created later. */
@@ -59,9 +61,6 @@ export interface ColumnChanges {
   stale: string[];
 }
 
-/** The id of the page generated for a class: stable, so a run finds the page it made before. */
-export const generatedPageId = (classId: string): string => `page-${classId}`;
-
 /** A short stable hash (FNV-1a): equal text, equal hash. */
 export function shortHash(text: string): string {
   let hash = 0x811c9dc5;
@@ -72,13 +71,11 @@ export function shortHash(text: string): string {
   return hash.toString(16).padStart(8, '0');
 }
 
-const humanize = (name: string): string => name.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase());
-
 /** The columns a class gives its table: one per attribute, then one lookup per association end. */
 export function columnsOfClass(parts: GeneratedClassParts): TableColumn[] {
   const fields: TableColumn[] = parts.attributes.map((a) => ({
     field: a.name,
-    label: humanize(a.name),
+    label: readableLabel(a.name),
     columnType: 'field',
     _expanded: false,
     _generated: shortHash(JSON.stringify(['field', a.name, a.type ?? ''])),
@@ -88,7 +85,7 @@ export function columnsOfClass(parts: GeneratedClassParts): TableColumn[] {
     const field = e.label || e.value;
     return {
       field,
-      label: humanize(field),
+      label: readableLabel(field),
       columnType: 'lookup',
       lookupEntity: e.value,
       lookupField: e.displayField ?? '',

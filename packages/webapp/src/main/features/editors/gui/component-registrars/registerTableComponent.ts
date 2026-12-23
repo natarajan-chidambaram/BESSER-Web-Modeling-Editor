@@ -2,8 +2,8 @@ import React from 'react';
 import ReactDOM from 'react-dom/client';
 import i18n from '@/main/shared/i18n';
 import { TableConfig } from '../configs/tableConfig';
-import { getAttributeOptionsByClassId, getClassOptions, getClassMetadata, getInheritedAttributeOptionsByClassId, getInheritedEndsByClassId, generatedClassParts } from '../diagram-helpers';
-import { columnsOfClass } from '../guiGeneration';
+import { getClassOptions, getClassMetadata } from '../diagram-helpers';
+import { defaultTableColumns } from '../utils/tableColumns';
 import { unmountReactRootLater } from './unmountReactRootLater';
 
 /**
@@ -184,8 +184,8 @@ export const registerTableComponent = (editor: any, config: TableConfig) => {
           const newClassId = this.get('data-source');
           if (!newClassId) return;
           
-          const autoColumns = columnsOfClass(generatedClassParts(newClassId));
-          
+          const autoColumns = defaultTableColumns(newClassId);
+
           // Update the columns attribute (store as array, not string)
           this.addAttributes({ columns: autoColumns });
           this.set('columns', autoColumns);
@@ -216,8 +216,6 @@ export const registerTableComponent = (editor: any, config: TableConfig) => {
               this.em.trigger('component:toggled');
             }, 0);
           }
-          
-          console.log(`[Table] Auto-generated ${autoColumns.length} columns for class: ${newClassId}`);
         });
       },
       renderReactTable(this: any) {

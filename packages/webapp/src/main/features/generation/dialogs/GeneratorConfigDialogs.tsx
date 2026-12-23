@@ -18,7 +18,7 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { RadioGroup, RadioGroupItem } from '@/components/ui/radio-group';
 import { FormField } from '@/components/ui/form-field';
 import type { WebAppVersionMode } from '../../../shared/utils/buildWebAppVersions';
-import type { ForecasterConfig, JSONSchemaConfig, QiskitConfig, SQLAlchemyConfig, SQLConfig, SupabaseConfig } from '../hooks/useGenerateCode';
+import type { ForecasterConfig, JSONSchemaConfig, QiskitConfig, QiskitProvider, SQLAlchemyConfig, SQLConfig, SupabaseConfig } from '../hooks/useGenerateCode';
 import {
   SPRING_BOOT_VERSIONS,
   SPRING_JAVA_VERSIONS,
@@ -111,6 +111,7 @@ interface GeneratorConfigDialogsProps {
   agentGenerationMode: AgentGenerationMode;
 
   // ── Qiskit ───────────────────────────────────────────────────────────────
+  qiskitProvider: QiskitProvider;
   qiskitBackend: QiskitConfig['backend'];
   qiskitShots: number;
 
@@ -130,6 +131,7 @@ interface GeneratorConfigDialogsProps {
   onSupabaseUserRootChange: (value: string) => void;
   onSqlAlchemyDbmsChange: (value: SQLAlchemyConfig['dbms']) => void;
   onJsonSchemaModeChange: (value: JSONSchemaConfig['mode']) => void;
+  onQiskitProviderChange: (value: QiskitProvider) => void;
   onQiskitBackendChange: (value: QiskitConfig['backend']) => void;
   onQiskitShotsChange: (value: number) => void;
   /** Merge a partial update into the forecaster settings. */
@@ -162,6 +164,7 @@ interface GeneratorConfigDialogsProps {
   onQiskitGenerate: () => void;
   onForecasterGenerate: () => void;
   onWebAppGenerate: () => void;
+  onWebAppOpenClassEditor: () => void;
 }
 
 /** The forecaster's differencing choices: the Select value and the lag sent to the backend (null: the season). */
@@ -200,6 +203,7 @@ export const GeneratorConfigDialogs: React.FC<GeneratorConfigDialogsProps> = ({
   supabaseUserRoot,
   sqlAlchemyDbms,
   jsonSchemaMode,
+  qiskitProvider,
   qiskitBackend,
   qiskitShots,
   forecasterConfig,
@@ -222,6 +226,7 @@ export const GeneratorConfigDialogs: React.FC<GeneratorConfigDialogsProps> = ({
   onSupabaseUserRootChange,
   onSqlAlchemyDbmsChange,
   onJsonSchemaModeChange,
+  onQiskitProviderChange,
   onQiskitBackendChange,
   onQiskitShotsChange,
   onForecasterConfigChange,
@@ -245,9 +250,11 @@ export const GeneratorConfigDialogs: React.FC<GeneratorConfigDialogsProps> = ({
   onQiskitGenerate,
   onForecasterGenerate,
   onWebAppGenerate,
+  onWebAppOpenClassEditor,
 }) => {
   const navigate = useNavigate();
   const { t } = useTranslation();
+  const isQuobly = qiskitProvider === 'quobly';
 
   // ── Django inline validation ──────────────────────────────────────────
   const djangoValidators = useMemo(() => ({
@@ -818,15 +825,48 @@ export const GeneratorConfigDialogs: React.FC<GeneratorConfigDialogsProps> = ({
           <form onSubmit={submitWith(onQiskitGenerate, qiskitValidation.isValid)} className="grid gap-4">
           <div className="flex flex-col gap-4">
             <div className="flex flex-col gap-1.5">
+              <Label htmlFor="qiskit-provider">{t('generation.qiskit.provider')}</Label>
+              <Select
+                value={qiskitProvider}
+                onValueChange={(value) => {
+                  if (value !== 'ibm' && value !== 'quobly') return;
+                  onQiskitProviderChange(value);
+                  // Quobly offers emulators only, so real IBM hardware falls back to the noiseless one.
+                  if (value === 'quobly' && qiskitBackend === 'ibm_quantum') onQiskitBackendChange('aer_simulator');
+                }}
+              >
+                <SelectTrigger id="qiskit-provider">
+                  <SelectValue placeholder={t('generation.qiskit.selectProvider')} />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="ibm">{t('generation.qiskit.providerIbm')}</SelectItem>
+                  <SelectItem value="quobly">{t('generation.qiskit.providerQuobly')}</SelectItem>
+                </SelectContent>
+              </Select>
+            </div>
+
+            <div className="flex flex-col gap-1.5">
               <Label htmlFor="qiskit-backend">{t('generation.qiskit.executionBackend')}</Label>
               <Select value={qiskitBackend} onValueChange={(value) => value && onQiskitBackendChange(value as QiskitConfig['backend'])}>
                 <SelectTrigger id="qiskit-backend">
                   <SelectValue placeholder={t('generation.qiskit.selectBackend')} />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="aer_simulator">{t('generation.qiskit.backendAerSimulator')}</SelectItem>
-                  <SelectItem value="fake_backend">{t('generation.qiskit.backendMockSimulation')}</SelectItem>
-                  <SelectItem value="ibm_quantum">{t('generation.qiskit.backendIbmQuantum')}</SelectItem>
+                  <SelectItem value="aer_simulator">
+                    {isQuobly
+                      ? t('generation.qiskit.backendQuoblySimulator')
+                      : t('generation.qiskit.backendAerSimulator')}
+                  </SelectItem>
+                  <SelectItem value="fake_backend">
+                    {isQuobly
+                      ? t('generation.qiskit.backendQuoblyNoisySimulator')
+                      : t('generation.qiskit.backendMockSimulation')}
+                  </SelectItem>
+                  {!isQuobly && (
+                    <SelectItem value="ibm_quantum">
+                      {t('generation.qiskit.backendIbmQuantum')}
+                    </SelectItem>
+                  )}
                 </SelectContent>
               </Select>
             </div>
@@ -1031,8 +1071,15 @@ export const GeneratorConfigDialogs: React.FC<GeneratorConfigDialogsProps> = ({
             <Button type="button" variant="outline" onClick={() => closeDialog(setConfigDialog)}>
               {t('common.cancel')}
             </Button>
+            {webAppChecklist?.needsClasses && (
+              <Button type="button" variant="outline" onClick={onWebAppOpenClassEditor}>
+                {t('generation.webApp.openClassEditor', 'Open the class editor')}
+              </Button>
+            )}
             <Button type="submit" disabled={!webAppChecklist?.canGenerate}>
-              {t('generation.generate')}
+              {webAppChecklist?.createsScreens
+                ? t('generation.webApp.createScreensAndGenerate', 'Create screens and generate')
+                : t('generation.generate')}
             </Button>
           </DialogFooter>
           </form>
@@ -1046,7 +1093,7 @@ export const GeneratorConfigDialogs: React.FC<GeneratorConfigDialogsProps> = ({
 
 const ChecklistRow: React.FC<{ diagram: WebAppChecklistDiagramInfo }> = ({ diagram }) => {
   const { t } = useTranslation();
-  const { label, title, exists, hasContent, required, referencedFrom } = diagram;
+  const { label, title, exists, hasContent, required, emptyHint, referencedFrom } = diagram;
 
   let Icon: typeof CheckCircle2;
   let iconClass: string;
@@ -1077,7 +1124,7 @@ const ChecklistRow: React.FC<{ diagram: WebAppChecklistDiagramInfo }> = ({ diagr
   }
 
   const displayTitle = title || (exists ? t('generation.webApp.untitled') : t('generation.webApp.missing'));
-  const emptyNote = exists && !hasContent ? t('generation.webApp.emptyWillBeSkipped') : '';
+  const emptyNote = exists && !hasContent ? ` ${t('generation.webApp.emptyNote', '(empty)')}` : '';
 
   return (
     <div className={`flex flex-col gap-0.5 rounded-md border border-border/60 px-3 py-2 text-sm ${textClass}`}>
@@ -1099,7 +1146,7 @@ const ChecklistRow: React.FC<{ diagram: WebAppChecklistDiagramInfo }> = ({ diagr
       )}
       {exists && !hasContent && required && (
         <div className="ml-6 text-xs text-warning">
-          {t('generation.webApp.diagramEmpty')}
+          {emptyHint}
         </div>
       )}
     </div>

@@ -138,7 +138,8 @@
       "importProjectFile": "Projektdatei (.json / .py)…",
       "fromSpreadsheet": "Aus Daten…",
       "fromGithub": "Aus GitHub…",
-      "importKgOwl": "KG importieren"
+      "importKgOwl": "KG importieren",
+      "importDiagram": "Diagrammdatei (.json / .py / .bpmn)…"
     },
     "generate": {
       "title": "Generieren",
@@ -530,6 +531,12 @@
     "qiskit": {
       "title": "Qiskit-Backend-Konfiguration",
       "description": "Wählen Sie das Ausführungs-Backend und die Anzahl der Shots.",
+      "provider": "Anbieter",
+      "selectProvider": "Anbieter auswählen",
+      "providerIbm": "IBM",
+      "providerQuobly": "Quobly",
+      "backendQuoblySimulator": "Quobly-Pioneer-Emulator (lokal)",
+      "backendQuoblyNoisySimulator": "Quobly-Pioneer-Emulator mit Rauschen (lokal)",
       "executionBackend": "Ausführungs-Backend",
       "selectBackend": "Backend auswählen",
       "backendAerSimulator": "Aer Simulator (lokal)",
@@ -568,7 +575,6 @@
       "noProjectLoaded": "Kein Projekt geladen. Erstellen oder laden Sie zuerst ein Projekt.",
       "untitled": "(ohne Titel)",
       "missing": "(fehlt)",
-      "emptyWillBeSkipped": " (leer - wird übersprungen)",
       "referencesClassDiagram": "Referenzen: Klassendiagramm \"{{title}}\"",
       "diagramRequired": "Dieses Diagramm ist für die Web-App-Generierung erforderlich.",
       "diagramEmpty": "Dieses Diagramm ist leer. Die Generierung kann unvollständige Ergebnisse liefern.",
@@ -591,7 +597,13 @@
         "missing": "Fehlt",
         "empty": "Leer",
         "skipped": "Wird übersprungen"
-      }
+      },
+      "noClassesHint": "Fügen Sie mindestens eine Klasse hinzu: Die Bildschirme und die Daten der App entstehen aus Ihren Klassen.",
+      "createsScreensHint": "Noch keine Bildschirme. Aus Ihrem Klassendiagramm wird eine Seite pro Klasse erstellt.",
+      "noScreensHint": "Noch keine Bildschirme. Die Web-App braucht mindestens eine Seite mit Inhalt.",
+      "openClassEditor": "Klasseneditor öffnen",
+      "createScreensAndGenerate": "Bildschirme erstellen und generieren",
+      "emptyNote": "(leer)"
     },
     "toasts": {
       "validationFailed": "Validierung fehlgeschlagen",
@@ -1092,7 +1104,10 @@
       "projectLoadedFromRepo": "Projekt aus GitHub-Repository geladen",
       "repoUnlinked": "Repository-Verknüpfung aufgehoben",
       "projectRestored": "Projekt aus dem ausgewählten Commit wiederhergestellt",
-      "authFailed": "GitHub-Authentifizierung fehlgeschlagen: {{error}}",
+      "authFailed": "Die Anmeldung bei GitHub ist fehlgeschlagen. Bitte versuchen Sie es erneut.",
+      "needsSecureConnection": "Ihr Browser erlaubt die Anmeldung bei GitHub nur über eine sichere Verbindung. Öffnen Sie den Editor über https oder auf localhost.",
+      "signInCancelled": "GitHub-Anmeldung abgebrochen.",
+      "signInExpired": "Diese GitHub-Anmeldung ist nicht mehr gültig. Bitte melden Sie sich erneut an.",
       "signedInAs": "Angemeldet als {{username}}",
       "noProjectToDeploy": "Kein Projekt zum Bereitstellen.",
       "notSignedIn": "Nicht bei GitHub angemeldet.",
@@ -1591,7 +1606,8 @@
       "autoScroll": "Automatisch scrollen",
       "autoScrollOn": "Automatisches Scrollen ist an: neue Nachrichten werden angezeigt",
       "autoScrollOff": "Automatisches Scrollen ist aus: der Chat bleibt, wo Sie sind",
-      "openTrace": "Trace öffnen"
+      "openTrace": "Trace öffnen",
+      "scrollToBottom": "Zum Ende scrollen"
     },
     "drawer": {
       "pushToClose": "Nach unten schieben, um den Assistenten zu schließen",
@@ -1630,7 +1646,8 @@
       "sendFailed": "Ihre Nachricht konnte nicht gesendet werden — bitte versuchen Sie es erneut.",
       "sendVoiceFailed": "Ihre Sprachnachricht konnte nicht gesendet werden — bitte versuchen Sie es erneut.",
       "voiceProcessFailed": "Ihre Sprachnachricht konnte nicht verarbeitet werden. Bitte versuchen Sie es erneut.",
-      "backendUnreachable": "Der KI-Assistent konnte nicht erreicht werden – stellen Sie sicher, dass das Backend läuft."
+      "backendUnreachable": "Der KI-Assistent konnte nicht erreicht werden – stellen Sie sicher, dass das Backend läuft.",
+      "targetDiagramGone": "das Diagramm, für das diese Änderung bestimmt war, ist nicht mehr geöffnet, daher wurde nichts geändert"
     },
     "chatKit": {
       "copiedToClipboard": "In die Zwischenablage kopiert!",
@@ -1723,7 +1740,8 @@
         "aggregation": "Aggregation",
         "realization": "Realisierung",
         "dependency": "Abhängigkeit"
-      }
+      },
+      "showInDiagram": "{{name}} im Diagramm anzeigen"
     },
     "openingGitHubSave": "„Auf GitHub speichern“ wird geöffnet.",
     "generationKey": {
@@ -1792,6 +1810,22 @@
         "failed": "Das Modell des Laufs konnte nicht geladen werden.",
         "diagramGone": "Das Klassendiagramm, das dieser Lauf geändert hat, ist nicht mehr im Projekt.",
         "invalidModel": "Das Modell des Laufs konnte nicht gelesen werden."
+      },
+      "architecture": {
+        "title": "Geplante Architektur",
+        "inProject": "Im Projekt als Komponentendiagramm.",
+        "duringRun": "Nicht das, was Sie möchten? Stoppen Sie den Lauf. Änderungen am Diagramm zählen erst ab dem nächsten Lauf.",
+        "updated": "Diese Änderung plant eine Anpassung der Architektur.",
+        "unchanged": "Diese Änderung lässt die Architektur unverändert.",
+        "failed": "Der Lauf konnte die Architektur nicht planen und hat ohne Plan weitergemacht.",
+        "add": "Diagramm zum Projekt hinzufügen",
+        "update": "Diagramm aktualisieren",
+        "open": "Diagramm öffnen",
+        "replaceTitle": "Geplante Architektur aktualisieren?",
+        "replaceDescription": "Das Diagramm wird durch das von diesem Lauf geplante ersetzt. Änderungen, die Sie nach dem Start des Laufs daran vorgenommen haben, gehen verloren.",
+        "limit": "Dieses Projekt hat bereits {{max}} Komponentendiagramme. Löschen Sie eines, um die geplante Architektur hinzuzufügen.",
+        "expired": "Das geplante Diagramm ist nicht mehr auf dem Server.",
+        "loadFailed": "Das geplante Diagramm konnte nicht geladen werden."
       }
     },
     "runFinished": {
@@ -1862,6 +1896,9 @@
         "modified": "Geändert",
         "deleted": "Entfernt"
       }
+    },
+    "edit": {
+      "transitionsRemoved": "Ebenfalls entfernt, weil die zugehörige Absicht nicht mehr existiert: {{transitions}}."
     }
   },
   "deploy": {
@@ -1918,6 +1955,12 @@
       "manualSyncBodyAgent": ". Dadurch wird jeder Service im Blueprint mit einem Klick aus dem letzten Commit erneut bereitgestellt. Die automatische Bereitstellung von Render kann Pushes verpassen, wenn die GitHub-App keinen Zugriff auf das Repository hat. Daher ist „Manual Sync“ der zuverlässigste Weg.",
       "openLiveAgent": "Live-Agent öffnen",
       "liveAfterApply": "Sie ist einige Minuten nach dem Klick auf Apply in Render online.",
+      "titleConflict": "Noch nicht bereitgestellt",
+      "descConflict": "Das Repository enthält Änderungen, die diese Bereitstellung rückgängig machen könnte. Daher wurde nichts überschrieben und Ihre App nicht neu bereitgestellt.",
+      "conflict": "Ihre Bereitstellung liegt im Branch {{branch}}. Sobald er zusammengeführt ist, kann Ihre App neu bereitgestellt werden.",
+      "missing": "Das Repository enthält auch {{elements}}; in Ihrem Projekt fehlt das. Wenn Sie den Pull Request zusammenführen, wird es entfernt. Um es zu behalten, holen Sie das Projekt von GitHub, bevor Sie erneut bereitstellen.",
+      "merged": "Andere Änderungen im Repository wurden beibehalten und mit Ihren zusammengeführt.",
+      "prTitle": "App-Aktualisierung aus dem BESSER-Editor",
       "openLiveApp": "Live-App öffnen",
       "openRenderDeployment": "Render-Bereitstellung öffnen",
       "openBlueprint": "Render-Blueprint öffnen",
@@ -2276,7 +2319,8 @@
       "categories": {
         "editors": "Editoren",
         "navigation": "Navigation",
-        "actions": "Aktionen"
+        "actions": "Aktionen",
+        "elements": "Elemente"
       },
       "actions": {
         "switchClass": "Zum Klassendiagramm wechseln",
@@ -2289,7 +2333,13 @@
         "goQualityCheck": "Zur Qualitätsprüfung",
         "exportJson": "Als JSON exportieren",
         "exportBuml": "Als B-UML exportieren"
-      }
+      },
+      "searchPlaceholder": "Befehl oder Elementnamen eingeben…",
+      "searchAllLabel": "Befehle und Elemente suchen",
+      "nothingFound": "Keine passenden Befehle oder Elemente",
+      "moreElements": "Nicht angezeigte Elemente: {{number}}. Geben Sie weitere Buchstaben ein, um die Liste einzugrenzen.",
+      "enumerationLiteral": "Literal",
+      "openFailed": "Das Diagramm dieses Elements konnte nicht geöffnet werden."
     },
     "appErrorBoundary": {
       "title": "Etwas ist schief gelaufen",
@@ -2385,7 +2435,8 @@
       "description": "Im Editor ist ein unerwarteter Fehler aufgetreten. Ihre Arbeit wurde gespeichert.",
       "unknownError": "Unbekannter Fehler",
       "tryAgainLabel": "Nach dem Fehler erneut versuchen",
-      "tryAgain": "Erneut versuchen"
+      "tryAgain": "Erneut versuchen",
+      "overlayFailed": "Ein Teil des Editors konnte nicht geöffnet werden. Laden Sie die Seite neu, um es erneut zu versuchen."
     },
     "notFound": {
       "title": "Seite nicht gefunden",
@@ -2410,6 +2461,63 @@
         "freeSelected": "Kostenlose Stufe gewählt. Generierungen verwenden {{model}}.",
         "freeDefaultModel": "das enthaltene kostenlose Modell",
         "keyRemoved": "API-Schlüssel aus diesem Tab entfernt."
+      },
+      "description": "Verwenden Sie Ihren eigenen Schlüssel von Anthropic, OpenAI, Mistral oder Nebius, um den Modellierungsassistenten und den Spec-Driven-Generator mit Ihrem eigenen Modell zu betreiben und gemeinsame Nutzungslimits zu vermeiden.",
+      "privacy": "Ihr Schlüssel bleibt ausschließlich in diesem Browser-Tab und wird verwendet, um Ihren Modellierungsassistenten und den Spec-Driven-Generator mit Ihrem eigenen Modell zu betreiben. Er wird nie auf unseren Servern gespeichert und wird gelöscht, wenn Sie den Tab schließen.",
+      "provider": "Anbieter",
+      "providerAutoSelected": "Anbieter automatisch anhand des Schlüsselpräfixes ausgewählt.",
+      "otherProvider": "der andere Anbieter",
+      "freeLabel": "Kostenlos — inbegriffen, kein Schlüssel nötig",
+      "freeNote": "Kein API-Schlüssel nötig — läuft auf den kostenlosen Modellen des Servers. Gilt für den Spec-Driven-Generator; die Qualität ist niedriger als bei den kostenpflichtigen Anbietern.",
+      "localNote": "Das BESSER-Backend öffnet diese URL, nicht Ihr Browser — führen Sie daher den gesamten WME lokal aus, auf demselben Rechner bzw. im selben Netzwerk wie Ihren Modellserver.",
+      "freeModelLegend": "Modell",
+      "freeModel": "Kostenloses Modell",
+      "freeModelDefault": "{{model}} (Standard)",
+      "freeModelSelfHosted": "{{model}} (selbst gehostet)",
+      "freeModelNote": "Jede Option ist kostenlos. Das selbst gehostete Modell läuft auf der BESSER-Infrastruktur; ist es nicht verfügbar, meldet Ihr Lauf einen Fehler, statt das Modell zu wechseln.",
+      "localUrl": "URL des lokalen Servers",
+      "localUrlHint": "Ihr OpenAI-kompatibler Endpunkt. Für Ollama verwenden Sie <code>{{url}}</code>.",
+      "apiKey": "API-Schlüssel",
+      "keyMismatch": "Dieser Schlüssel sieht nach einem Schlüssel von {{detected}} aus, als Anbieter ist aber {{selected}} eingestellt. Ändern Sie eines davon, damit beide zusammenpassen — sonst lehnt die API den Schlüssel ab.",
+      "keyKept": "Ihr gespeicherter Schlüssel bleibt erhalten. Lassen Sie dieses Feld leer, um nur das Modell zu ändern.",
+      "keyUnusual": "Das sieht nicht nach einem Schlüssel von {{provider}} aus, das Präfix ist aber so ungewöhnlich, dass wir es nicht sicher sagen können. Speichern ist trotzdem möglich.",
+      "model": "Modell (optional)",
+      "modelRecommended": "Empfohlener Standard",
+      "modelCustom": "Eigene Modell-ID…",
+      "modelExample": "z. B. {{example}}",
+      "modelHelp": "Jede Option nennt ihren Kompromiss: Die leistungsfähigsten Modelle („most capable“) liefern die besten Ergebnisse, kosten aber mehr und sind langsamer; schnelle und günstige Modelle („fast & cheap“) sind schneller und kosten weniger. Lassen Sie „Empfohlener Standard“ stehen, damit das Backend einen sinnvollen Standard für Ihren Anbieter wählt, oder wählen Sie die eigene Modell-ID für jedes Modell, auf das Ihr Konto Zugriff hat.",
+      "budget": {
+        "title": "Einstellungen des Spec-Driven Agent",
+        "intro": "Grenzen für einen einzelnen Spec-Driven-Generierungslauf (über Ihren Schlüssel abgerechnet). Der Server setzt diese Obergrenzen ebenfalls durch.",
+        "cost": "Max. Kosten / Lauf (USD)",
+        "runtime": "Max. Zeit / Lauf (Min.)",
+        "limit": "Bis zu ${{cost}} und {{minutes}} Min. pro Lauf."
+      },
+      "removeKey": "Schlüssel entfernen",
+      "removePending": "Ihr Schlüssel wird beim Speichern entfernt.",
+      "undo": "Rückgängig",
+      "error": {
+        "mismatch": "Dieser Schlüssel sieht nach {{detected}} aus, als Anbieter ist aber {{selected}} eingestellt. Ändern Sie eines davon, damit beide zusammenpassen, oder fügen Sie einen anderen Schlüssel ein.",
+        "customEmpty": "Die eigene Modell-ID ist leer — wählen Sie eine Vorgabe oder geben Sie einen Modellnamen ein.",
+        "customInvalid": "Die Modell-ID darf nur Buchstaben, Ziffern, Bindestriche, Punkte, Unterstriche und Schrägstriche enthalten.",
+        "localUrlMissing": "Geben Sie die URL Ihres lokalen Servers ein, z. B. {{url}}",
+        "localUrlScheme": "Die URL des lokalen Servers muss mit http:// oder https:// beginnen",
+        "storage": "Der Schlüssel konnte in diesem Browser-Tab nicht gespeichert werden (sessionStorage ist nicht verfügbar). Erlauben Sie den Website-Speicher oder verwenden Sie einen anderen Browser."
+      },
+      "placeholder": {
+        "mistral": "Ihr Mistral-API-Schlüssel",
+        "nebius": "Ihr API-Schlüssel der Nebius Token Factory",
+        "gateway": "Ihr API-Schlüssel",
+        "local": "ollama (beliebiger Wert)"
+      },
+      "hint": {
+        "anthropic": "Schlüssel beginnen in der Regel mit sk-ant-",
+        "openai": "Schlüssel beginnen in der Regel mit sk-",
+        "mistral": "Fügen Sie Ihren Mistral-API-Schlüssel ein (kein festes Präfix)",
+        "nebius": "Open-Weight-Modelle auf Nebius. Betreibt den Spec-Driven-Generator; der Modellierungsassistent verwendet weiterhin sein Standardmodell. Kein festes Schlüsselpräfix.",
+        "pia": "Ihr persönlicher Gateway-Schlüssel.",
+        "gateway": "Ihr persönlicher Gateway-Schlüssel.",
+        "local": "Ein lokaler OpenAI-kompatibler Server (Ollama, llama.cpp, vLLM, LM Studio…). Die meisten brauchen keinen Schlüssel — geben Sie einfach „ollama“ ein."
       }
     },
     "storageQuota": {
@@ -2913,6 +3021,7 @@
         "requestTimedOut": "Bei der Anfrage ist eine Zeitüberschreitung aufgetreten.",
         "personalized": "✓ \"{{pageName}}\" wurde für {{profileName}} personalisiert.",
         "personalizationFailed": "KI-Personalisierung fehlgeschlagen",
+        "personalizedFor": "„{{page}}“ wurde für {{profile}} personalisiert.",
         "personalizationFailedDescription": "{{error}}\n\nMöchten Sie trotzdem eine Kopie zur manuellen Personalisierung erstellen?",
         "somethingWentWrong": "Etwas ist schiefgelaufen.",
         "createCopy": "Kopie erstellen",
@@ -3014,12 +3123,14 @@
       "clearCanvasDescription": "Möchten Sie die gesamte Arbeitsfläche wirklich leeren? Dies kann nicht rückgängig gemacht werden.",
       "clearCanvasConfirm": "Leeren",
       "autoGenerateTitle": "GUI automatisch aus dem Klassendiagramm generieren",
-      "autoGenerateIntro": "Für jede Klasse ohne Seite wird eine Seite hinzugefügt. Auf bereits generierten Seiten werden die Spalten und Methodenschaltflächen für neue Attribute, Assoziationen und Methoden ergänzt, und nur Spalten geändert, deren Klassenelement sich geändert hat. Selbst erstellte Seiten und alles andere auf einer generierten Seite bleiben unverändert.",
+      "autoGenerateIntro": "Dadurch wird Ihre aktuelle GUI gelöscht und eine neue auf Basis Ihres Klassendiagramms generiert.",
+      "autoGenerateIntroUpdate": "Für jede Klasse ohne Seite wird eine Seite hinzugefügt. Auf bereits generierten Seiten werden die Spalten und Methodenschaltflächen für neue Attribute, Assoziationen und Methoden ergänzt, und nur Spalten geändert, deren Klassenelement sich geändert hat. Selbst erstellte Seiten und alles andere auf einer generierten Seite bleiben unverändert.",
       "autoGenerateCreatedTitle": "Automatisch erstellt:",
       "autoGenerateItemNav": "Navigationsbereich mit Links zu jeder Klasse",
       "autoGenerateItemPage": "Eine Seite für jede Klasse mit einer Datentabelle",
       "autoGenerateItemMethods": "Methodenschaltflächen für Klassen mit Methoden",
-      "autoGenerateCannotUndo": "Wenn Sie eine Spalte bearbeitet haben, deren Klassenelement sich geändert hat, hat das Klassendiagramm für diese Spalte Vorrang",
+      "autoGenerateCannotUndo": "Diese Aktion kann nicht rückgängig gemacht werden",
+      "autoGenerateCannotUndoUpdate": "Wenn Sie eine Spalte bearbeitet haben, deren Klassenelement sich geändert hat, hat das Klassendiagramm für diese Spalte Vorrang",
       "autoGenerateConfirmQuestion": "Möchten Sie wirklich fortfahren?",
       "generateGui": "GUI generieren",
       "guiGeneratedSuccess": "GUI erfolgreich generiert! Seiten, Tabellen und Methodenschaltflächen für alle Klassen erstellt.",
@@ -3938,13 +4049,25 @@
       "diagram": "{{diagramType}}-Diagramm erfolgreich importiert und zum Projekt \"{{projectName}}\" hinzugefügt. Dieses Diagramm wurde vom Format {{fileType}} in das neue Projektformat konvertiert.",
       "kg": "{{diagramType}}-Diagramm erfolgreich aus Knowledge Graph importiert und zum Projekt \"{{projectName}}\" hinzugefügt.",
       "image": "{{diagramType}}-Diagramm erfolgreich aus Bild importiert und zum Projekt \"{{projectName}}\" hinzugefügt.",
-      "diagramImported": "{{diagramType}}-Diagramm in das Projekt \"{{projectName}}\" importiert."
+      "diagramImported": "{{diagramType}}-Diagramm in das Projekt \"{{projectName}}\" importiert.",
+      "diagramUpdated": "Diagramm \"{{title}}\" aus {{file}} aktualisiert."
     },
     "descriptions": {
       "imported": "Importiertes {{diagramType}}-Diagramm",
       "importedFromKg": "Importiertes {{diagramType}}-Diagramm aus Knowledge Graph",
       "importedFromImage": "Importiertes {{diagramType}}-Diagramm aus Bild",
       "importedFromBpmnXml": "Aus BPMN 2.0 XML importiert"
+    },
+    "update": {
+      "confirmTitle": "\"{{title}}\" ({{type}}) aktualisieren?",
+      "confirmDescription": "\"{{title}}\" hat denselben Namen wie {{file}}. Beim Aktualisieren wird der Inhalt durch die Datei ersetzt; das Layout der übereinstimmenden Elemente bleibt erhalten. Das kann nicht rückgängig gemacht werden. Sie können die Datei auch als neues Diagramm hinzufügen und \"{{title}}\" unverändert lassen.",
+      "confirm": "Diagramm aktualisieren",
+      "addNew": "Als neues Diagramm hinzufügen",
+      "kept": "Elemente von \"{{title}}\", die an ihrem Platz bleiben: {{total}}",
+      "renamed": "Umbenannt ({{total}}): {{names}}",
+      "added": "Hinzugefügt ({{total}}): {{names}}",
+      "newConnections": "Neue Verbindungen: {{total}}",
+      "notInFile": "Nicht in der Datei, daher entfernt ({{total}}): {{names}}"
     },
     "errors": {
       "title": "Import fehlgeschlagen",
@@ -4485,6 +4608,13 @@
   "errors": {
     "network": {
       "unreachable": "Server nicht erreichbar. Prüfe deine Verbindung und versuche es erneut."
+    },
+    "aiRequest": {
+      "signIn": "Diese Funktion nutzt die KI des Servers. Melde dich bei GitHub an, um sie zu verwenden, und versuche es dann erneut.",
+      "sessionExpired": "Deine GitHub-Sitzung ist abgelaufen. Melde dich erneut bei GitHub an und versuche es noch einmal.",
+      "signInNotSetUp": "Diese Funktion nutzt die KI des Servers, aber die Anmeldung mit GitHub ist auf diesem Server nicht eingerichtet. Bitte den Administrator, {{setting}} auf true zu setzen.",
+      "tooLarge": "Die Anfrage ist zu groß. Kürze den Inhalt und versuche es erneut.",
+      "rateLimited": "Du hast das Limit für KI-Anfragen erreicht. Versuche es später erneut."
     }
   },
   "interDiagram": {
@@ -4553,6 +4683,10 @@
       "label": "Traces für dieses Projekt aufzeichnen",
       "on": "An",
       "off": "Aus"
+    },
+    "planArchitecture": {
+      "label": "Architektur vor der Generierung planen",
+      "hint": "Spec-Driven-Läufe planen zuerst die Komponenten der App, fügen diesen Plan dem Projekt als Komponentendiagramm hinzu und schreiben den Code danach."
     },
     "clear": {
       "button": "Leeren",

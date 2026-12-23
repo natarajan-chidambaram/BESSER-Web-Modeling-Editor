@@ -67,9 +67,10 @@ import { cancelSpecDrivenRun, wasSpecDrivenRunCancelAccepted } from '../../../sh
 import type { BesserProject } from '../../../shared/types/project';
 import { buildProjectPayloadForBackend } from '../../../shared/utils/projectExportUtils';
 import { isTraceabilityEnabled, projectRequirements, traceActorName } from '../../../shared/traceability/traceStore';
+import { addPlannedDiagram } from '../plannedArchitecture';
 import { newRunTraceState, noteRunEvent, recordRunInTrace, type RunTraceState } from '../runTrace';
 import { getProjectGitHubLink, modelContentFingerprint, modelFingerprint } from '../../../shared/services/storage/projectGitHubLink';
-import { recordProjectRunRequest, recordRunSeedModel } from '../../../shared/services/storage/specDrivenRunRecords';
+import { recordProjectRunRequest, recordRunSeedModel, withoutPlannedDiagrams } from '../../../shared/services/storage/specDrivenRunRecords';
 import {
   SseHttpError,
   SseStallError,
@@ -535,16 +536,16 @@ export function useSpecDrivenTrigger(
    * every later call is a no-op. `statusIfRunning` maps a card that is
    * still 'running' at finalize time (user abort, stream cut, failsafe)
    * to its terminal status; `done`/`error` statuses set by the event
-   * reducer are never overwritten.
+   * reducer are never overwritten. Returns whether this call ended the run.
    */
   const finalizeLiveRun = useCallback(
     (
       liveKey: string,
       messageId: string,
       opts: { statusIfRunning?: 'done' | 'error'; finishedAt?: number; stoppedByUser?: boolean } = {},
-    ) => {
+    ): boolean => {
       const live = dispatch(readLiveSpecDrivenRun(liveKey));
-      if (!live) return;
+      if (!live) return false;
       dispatch(liveRunEnded({ key: liveKey }));
       const snapshot: SpecDrivenMessageState = {
         ...live,
@@ -557,6 +558,7 @@ export function useSpecDrivenTrigger(
             : live.status,
       };
       upsertCardMessage(messageId, snapshot, { stopStreaming: true });
+      return true;
     },
     [dispatch, upsertCardMessage],
   );
@@ -678,6 +680,12 @@ export function useSpecDrivenTrigger(
           // Pure card-state events — fully handled by the slice reducer.
           return;
         }
+        case 'architecture': {
+          // At the start of the run, so the user can look at the plan and stop the run when it is wrong.
+          const runId = currentRunIdRef.current;
+          if (runId && run.projectId) void dispatch(addPlannedDiagram(run.projectId, runId, event.plan, event.diagram));
+          return;
+        }
         case 'cost': {
           lastCostRef.current = event.usd;
           return;
@@ -762,6 +770,10 @@ export function useSpecDrivenTrigger(
               setLastRunForProject({ projectId: run.projectId, runId: doneRunId, at: finishedAt }),
             );
             writeProjectLastRun(run.projectId, doneRunId, finishedAt);
+          }
+          // For a run whose `architecture` event this editor missed; otherwise the diagram was handed over then.
+          if (doneRunId && event.architecture) {
+            void dispatch(addPlannedDiagram(run.projectId, doneRunId, event.architecture));
           }
           // A whole result of a project: a linked one may push it to GitHub.
           if (doneRunId && run.projectId && !stoppedByUser && !incomplete) {
@@ -1315,6 +1327,9 @@ export function useSpecDrivenTrigger(
       const seedContext = () => ({
         baseCommitSha: getProjectGitHubLink(seedProject.id)?.baseCommitSha,
         content: modelContentFingerprint(seedProject),
+        ...(project.settings?.planArchitecture === true && {
+          withoutPlan: modelFingerprint(withoutPlannedDiagrams(seedProject)),
+        }),
       });
 
       // Reserve the GLOBAL run slot as `preparing`. All code from the guard
@@ -1534,6 +1549,7 @@ export function useSpecDrivenTrigger(
         requirements,
         ...(isTraceabilityEnabled(project) ? { actorName: traceActorName(project) } : {}),
         traceabilityEnabled: isTraceabilityEnabled(project),
+        planArchitecture: project.settings?.planArchitecture === true,
         provider,
         apiKey: demoToken || freeSelected ? '' : (key?.apiKey ?? ''),
         llmModel,
@@ -1642,8 +1658,7 @@ export function useSpecDrivenTrigger(
         const isAbort =
           err instanceof DOMException && err.name === 'AbortError';
         if (isAbort) {
-          finalizeLiveRun(liveKey, streamingId);
-          appendAssistantMessage('⏹ Spec-Driven Agent run stopped by user.');
+          // `abortActive` has already closed the card and said so in the chat.
           reportRunFinished({
             ok: false,
             runId: currentRunIdRef.current,
@@ -1830,12 +1845,15 @@ export function useSpecDrivenTrigger(
       // Snapshot the card into the message NOW — a hung stream may never
       // surface the AbortError that would otherwise drive the finalize
       // path in startRun's catch/finally (both of which stay idempotent
-      // no-ops after this).
+      // no-ops after this). The line goes with it: a moment later the chat may
+      // show another project. The failsafe closed its card itself: no line then.
       if (activeCardRef.current) {
-        finalizeLiveRun(
+        const stopped = finalizeLiveRun(
           activeCardRef.current.liveKey,
           activeCardRef.current.streamingId,
+          { stoppedByUser: true },
         );
+        if (stopped) appendAssistantMessage('⏹ Spec-Driven Agent run stopped by user.');
         activeCardRef.current = null;
       }
       // User-initiated stop is a terminal outcome — report it (the
@@ -1848,7 +1866,7 @@ export function useSpecDrivenTrigger(
         costUsd: lastCostRef.current,
       }, { stage: 'stream' });
     }
-  }, [cancelRunOnServer, clearFailsafeTimer, dispatch, finalizeLiveRun, reportRunFinished, setIsGenerating]);
+  }, [appendAssistantMessage, cancelRunOnServer, clearFailsafeTimer, dispatch, finalizeLiveRun, reportRunFinished, setIsGenerating]);
 
   // Wire up the internal ref so the failsafe timer callback can
   // invoke the same abort logic without circular deps.

@@ -138,7 +138,8 @@
       "importProjectFile": "Fitxer de projecte (.json / .py)…",
       "fromSpreadsheet": "Des de dades…",
       "fromGithub": "Des de GitHub…",
-      "importKgOwl": "Importa un KG"
+      "importKgOwl": "Importa un KG",
+      "importDiagram": "Fitxer de diagrama (.json / .py / .bpmn)…"
     },
     "generate": {
       "title": "Genera",
@@ -530,6 +531,12 @@
     "qiskit": {
       "title": "Configuració del servidor de Qiskit",
       "description": "Tria el servidor d'execució i el nombre de tirades (shots).",
+      "provider": "Proveïdor",
+      "selectProvider": "Selecciona el proveïdor",
+      "providerIbm": "IBM",
+      "providerQuobly": "Quobly",
+      "backendQuoblySimulator": "Emulador Quobly Pioneer (local)",
+      "backendQuoblyNoisySimulator": "Emulador Quobly Pioneer amb soroll (local)",
       "executionBackend": "Servidor d'execució",
       "selectBackend": "Selecciona el servidor",
       "backendAerSimulator": "Aer Simulator (Local)",
@@ -568,7 +575,6 @@
       "noProjectLoaded": "No hi ha cap projecte carregat. Crea o carrega un projecte primer.",
       "untitled": "(sense títol)",
       "missing": "(manca)",
-      "emptyWillBeSkipped": " (buit - s'ometrà)",
       "referencesClassDiagram": "Referències: diagrama de classes \"{{title}}\"",
       "diagramRequired": "Aquest diagrama és obligatori per a la generació de l'aplicació web.",
       "diagramEmpty": "Aquest diagrama està buit. La generació pot produir resultats incomplets.",
@@ -591,7 +597,13 @@
         "missing": "Falta",
         "empty": "Buit",
         "skipped": "S’ometrà"
-      }
+      },
+      "noClassesHint": "Afegeix com a mínim una classe: les pantalles i les dades de l'aplicació surten de les teves classes.",
+      "createsScreensHint": "Encara no hi ha pantalles. Es crearà una pàgina per classe a partir del teu diagrama de classes.",
+      "noScreensHint": "Encara no hi ha pantalles. L'aplicació web necessita com a mínim una pàgina amb contingut.",
+      "openClassEditor": "Obre l'editor de classes",
+      "createScreensAndGenerate": "Crea les pantalles i genera",
+      "emptyNote": "(buit)"
     },
     "toasts": {
       "validationFailed": "La validació ha fallat",
@@ -1092,7 +1104,10 @@
       "projectLoadedFromRepo": "Projecte carregat des del repositori de GitHub",
       "repoUnlinked": "Repositori desvinculat",
       "projectRestored": "Projecte restaurat des del commit seleccionat",
-      "authFailed": "L'autenticació de GitHub ha fallat: {{error}}",
+      "authFailed": "No s'ha pogut iniciar la sessió a GitHub. Torna-ho a provar.",
+      "needsSecureConnection": "El teu navegador només permet iniciar la sessió a GitHub amb una connexió segura. Obre l'editor per https o a localhost.",
+      "signInCancelled": "Inici de sessió a GitHub cancel·lat.",
+      "signInExpired": "Aquest inici de sessió a GitHub ja no és vàlid. Torna a iniciar la sessió.",
       "signedInAs": "Sessió iniciada com a {{username}}",
       "noProjectToDeploy": "No hi ha cap projecte per desplegar.",
       "notSignedIn": "No has iniciat la sessió a GitHub.",
@@ -1591,7 +1606,8 @@
       "autoScroll": "Desplaçament automàtic",
       "autoScrollOn": "Desplaçament automàtic activat: els missatges nous es mostren",
       "autoScrollOff": "Desplaçament automàtic desactivat: el xat es queda on és",
-      "openTrace": "Obre la traça"
+      "openTrace": "Obre la traça",
+      "scrollToBottom": "Desplaça't fins al final"
     },
     "drawer": {
       "pushToClose": "Empeny cap avall per tancar l'assistent",
@@ -1630,7 +1646,8 @@
       "sendFailed": "No s'ha pogut enviar el teu missatge — torna-ho a provar.",
       "sendVoiceFailed": "No s'ha pogut enviar el teu missatge de veu — torna-ho a provar.",
       "voiceProcessFailed": "No s'ha pogut processar el teu missatge de veu. Torna-ho a provar.",
-      "backendUnreachable": "No s'ha pogut connectar amb l'assistent d'IA. Assegura't que el servidor s'estigui executant."
+      "backendUnreachable": "No s'ha pogut connectar amb l'assistent d'IA. Assegura't que el servidor s'estigui executant.",
+      "targetDiagramGone": "el diagrama al qual anava dirigit aquest canvi ja no està obert, de manera que no s'ha modificat res"
     },
     "chatKit": {
       "copiedToClipboard": "Copiat al porta-retalls!",
@@ -1723,7 +1740,8 @@
         "aggregation": "agregació",
         "realization": "realització",
         "dependency": "dependència"
-      }
+      },
+      "showInDiagram": "Mostra {{name}} al diagrama"
     },
     "openingGitHubSave": "Obrint «Desa a GitHub».",
     "generationKey": {
@@ -1792,6 +1810,22 @@
         "failed": "No s'ha pogut carregar el model de l'execució.",
         "diagramGone": "El diagrama de classes que ha canviat aquesta execució ja no és al projecte.",
         "invalidModel": "No s'ha pogut llegir el model de l'execució."
+      },
+      "architecture": {
+        "title": "Arquitectura planificada",
+        "inProject": "Al projecte, com a diagrama de components.",
+        "duringRun": "No és el que vols? Atura l'execució. Els canvis que facis ara al diagrama compten a partir de la propera execució.",
+        "updated": "Aquesta edició planifica un canvi en l'arquitectura.",
+        "unchanged": "Aquesta edició deixa l'arquitectura com està.",
+        "failed": "L'execució no ha pogut planificar l'arquitectura i ha continuat sense pla.",
+        "add": "Afegeix el diagrama al projecte",
+        "update": "Actualitza el diagrama",
+        "open": "Obre el diagrama",
+        "replaceTitle": "Vols actualitzar l'arquitectura planificada?",
+        "replaceDescription": "El diagrama se substitueix pel que ha planificat aquesta execució. Es perden els canvis que hi hagis fet després que comencés.",
+        "limit": "Aquest projecte ja té {{max}} diagrames de components. Elimina'n un per afegir l'arquitectura planificada.",
+        "expired": "El diagrama planificat ja no és al servidor.",
+        "loadFailed": "No s'ha pogut carregar el diagrama planificat."
       }
     },
     "runFinished": {
@@ -1862,6 +1896,9 @@
         "modified": "Canviat",
         "deleted": "Eliminat"
       }
+    },
+    "edit": {
+      "transitionsRemoved": "També s'han eliminat, perquè la seva intenció ja no existeix: {{transitions}}."
     }
   },
   "deploy": {
@@ -1918,6 +1955,12 @@
       "manualSyncBodyAgent": ". Això redesplega cada servei del blueprint des del darrer commit amb un sol clic. El desplegament automàtic de Render pot ometre els enviaments quan l'aplicació de GitHub no té accés al repositori, així que Sincronització Manual és la via fiable.",
       "openLiveAgent": "Obre l'agent en directe",
       "liveAfterApply": "Estarà en línia uns minuts després de fer clic a Apply a Render.",
+      "titleConflict": "Encara sense desplegar",
+      "descConflict": "El repositori té canvis que aquest desplegament podria desfer, així que no s'ha sobreescrit res i la teva aplicació no s'ha tornat a desplegar.",
+      "conflict": "El teu desplegament és a la branca {{branch}}. Quan es combini, la teva aplicació es podrà tornar a desplegar.",
+      "missing": "El repositori també té {{elements}}, que no són al teu projecte. En combinar la pull request s'eliminen. Per conservar-los, obtén el projecte de GitHub abans de tornar a desplegar.",
+      "merged": "Els altres canvis del repositori s'han conservat i combinat amb els teus.",
+      "prTitle": "Actualització de l'aplicació des de l'editor de BESSER",
       "openLiveApp": "Obre l'aplicació en directe",
       "openRenderDeployment": "Obre el desplegament de Render",
       "openBlueprint": "Obre el Blueprint de Render",
@@ -2276,7 +2319,8 @@
       "categories": {
         "editors": "Editors",
         "navigation": "Navegació",
-        "actions": "Accions"
+        "actions": "Accions",
+        "elements": "Elements"
       },
       "actions": {
         "switchClass": "Canvia al diagrama de classes",
@@ -2289,7 +2333,13 @@
         "goQualityCheck": "Vés al control de qualitat",
         "exportJson": "Exporta com a JSON",
         "exportBuml": "Exporta com a B-UML"
-      }
+      },
+      "searchPlaceholder": "Escriu una ordre o el nom d'un element…",
+      "searchAllLabel": "Cerca ordres i elements",
+      "nothingFound": "No hi ha cap ordre ni element coincident",
+      "moreElements": "Elements no mostrats: {{number}}. Escriu més lletres per reduir la llista.",
+      "enumerationLiteral": "Literal",
+      "openFailed": "No s'ha pogut obrir el diagrama d'aquest element."
     },
     "appErrorBoundary": {
       "title": "Alguna cosa ha anat malament",
@@ -2385,7 +2435,8 @@
       "description": "L'editor ha trobat un error inesperat. La teva feina s'ha desat.",
       "unknownError": "Error desconegut",
       "tryAgainLabel": "Torna-ho a provar després de l'error",
-      "tryAgain": "Torna-ho a provar"
+      "tryAgain": "Torna-ho a provar",
+      "overlayFailed": "No s'ha pogut obrir una part de l'editor. Torneu a carregar la pàgina per provar-ho de nou."
     },
     "notFound": {
       "title": "Pàgina no trobada",
@@ -2410,6 +2461,63 @@
         "freeSelected": "Nivell gratuït seleccionat. Les generacions faran servir {{model}}.",
         "freeDefaultModel": "el model gratuït inclòs",
         "keyRemoved": "Clau API eliminada d'aquesta pestanya."
+      },
+      "description": "Fes servir la teva pròpia clau d'Anthropic, OpenAI, Mistral o Nebius perquè l'assistent de modelatge i el generador Spec-Driven funcionin amb el teu propi model i evitar els límits d'ús compartits.",
+      "privacy": "La teva clau es queda només en aquesta pestanya del navegador i es fa servir perquè el teu assistent de modelatge i el generador Spec-Driven funcionin amb el teu propi model. No s'emmagatzema mai als nostres servidors i s'esborra quan tanques la pestanya.",
+      "provider": "Proveïdor",
+      "providerAutoSelected": "Proveïdor seleccionat automàticament segons el prefix de la clau.",
+      "otherProvider": "l'altre proveïdor",
+      "freeLabel": "Gratuït — inclòs, sense clau",
+      "freeNote": "No cal clau API: funciona amb els models gratuïts allotjats al servidor. S'aplica al generador Spec-Driven; la qualitat és inferior a la dels proveïdors de pagament.",
+      "localNote": "Aquesta URL l'obre el backend de BESSER, no el teu navegador; per això, executa tot el WME en local, a la mateixa màquina o xarxa que el teu servidor de models.",
+      "freeModelLegend": "Model",
+      "freeModel": "Model gratuït",
+      "freeModelDefault": "{{model}} (predeterminat)",
+      "freeModelSelfHosted": "{{model}} (autoallotjat)",
+      "freeModelNote": "Totes les opcions són gratuïtes. El model autoallotjat funciona a la infraestructura de BESSER; si no està disponible, la teva execució informa d'un error en lloc de canviar de model.",
+      "localUrl": "URL del servidor local",
+      "localUrlHint": "El teu endpoint compatible amb OpenAI. Per a Ollama fes servir <code>{{url}}</code>.",
+      "apiKey": "Clau API",
+      "keyMismatch": "Aquesta clau sembla de {{detected}}, però el proveïdor triat és {{selected}}. Canvia'n un perquè coincideixin; si no, l'API rebutjarà la clau.",
+      "keyKept": "La teva clau desada es conserva. Deixa aquest camp buit per canviar només el model.",
+      "keyUnusual": "No sembla una clau de {{provider}}, però el prefix és tan poc habitual que no ho podem assegurar. Es podrà desar igualment.",
+      "model": "Model (opcional)",
+      "modelRecommended": "Predeterminat recomanat",
+      "modelCustom": "ID de model personalitzat…",
+      "modelExample": "p. ex. {{example}}",
+      "modelHelp": "Cada opció indica la seva contrapartida: els models més capaços («most capable») donen els millors resultats, però costen més i són més lents; els ràpids i econòmics («fast & cheap») són més ràpids i barats. Deixa «Predeterminat recomanat» perquè el backend triï un model adequat per al teu proveïdor, o tria un ID personalitzat per a qualsevol model al qual el teu compte tingui accés.",
+      "budget": {
+        "title": "Configuració del Spec-Driven Agent",
+        "intro": "Límits per a una sola execució de generació Spec-Driven (es factura a la teva clau). El servidor també aplica aquests topalls.",
+        "cost": "Despesa màx. / execució (USD)",
+        "runtime": "Temps màx. / execució (min)",
+        "limit": "Fins a ${{cost}} i {{minutes}} min per execució."
+      },
+      "removeKey": "Elimina la clau",
+      "removePending": "La teva clau s'eliminarà en desar.",
+      "undo": "Desfés",
+      "error": {
+        "mismatch": "Aquesta clau sembla de {{detected}}, però el proveïdor triat és {{selected}}. Canvia'n un perquè coincideixin o enganxa una altra clau.",
+        "customEmpty": "L'ID de model personalitzat és buit: tria una opció de la llista o escriu un nom de model.",
+        "customInvalid": "L'ID de model només pot contenir lletres, dígits, guions, punts, guions baixos o barres.",
+        "localUrlMissing": "Introdueix la URL del teu servidor local, p. ex. {{url}}",
+        "localUrlScheme": "La URL del servidor local ha de començar per http:// o https://",
+        "storage": "No s'ha pogut desar la clau en aquesta pestanya del navegador (sessionStorage no està disponible). Permet l'emmagatzematge del lloc o fes servir un altre navegador."
+      },
+      "placeholder": {
+        "mistral": "La teva clau API de Mistral",
+        "nebius": "La teva clau API de Nebius Token Factory",
+        "gateway": "La teva clau API",
+        "local": "ollama (qualsevol valor)"
+      },
+      "hint": {
+        "anthropic": "Les claus solen començar per sk-ant-",
+        "openai": "Les claus solen començar per sk-",
+        "mistral": "Enganxa la teva clau API de Mistral (sense prefix fix)",
+        "nebius": "Models de pesos oberts a Nebius. Es fa servir per al generador Spec-Driven; l'assistent de modelatge continua fent servir el seu model predeterminat. Sense prefix de clau fix.",
+        "pia": "La teva clau personal de la passarel·la.",
+        "gateway": "La teva clau personal de la passarel·la.",
+        "local": "Un servidor local compatible amb OpenAI (Ollama, llama.cpp, vLLM, LM Studio…). La majoria no necessiten clau: escriu simplement «ollama»."
       }
     },
     "storageQuota": {
@@ -2913,6 +3021,7 @@
         "requestTimedOut": "La sol·licitud ha excedit el temps d'espera.",
         "personalized": "✓ S'ha personalitzat \"{{pageName}}\" per a {{profileName}}.",
         "personalizationFailed": "La personalització amb IA ha fallat",
+        "personalizedFor": "S’ha personalitzat «{{page}}» per a {{profile}}.",
         "personalizationFailedDescription": "{{error}}\n\nVols crear igualment una còpia per personalitzar-la manualment?",
         "somethingWentWrong": "Alguna cosa ha anat malament.",
         "createCopy": "Crea una còpia",
@@ -3014,12 +3123,14 @@
       "clearCanvasDescription": "Segur que vols netejar tot el llenç? Aquesta acció no es pot desfer.",
       "clearCanvasConfirm": "Neteja",
       "autoGenerateTitle": "Genera la interfície automàticament a partir del diagrama de classes",
-      "autoGenerateIntro": "S'afegirà una pàgina per a cada classe que no en tingui. A les pàgines ja generades, s'afegeixen les columnes i els botons de mètode dels nous atributs, associacions i mètodes, i només es canvien les columnes els elements de classe de les quals han canviat. Les pàgines que heu creat vosaltres i la resta d'una pàgina generada es mantenen.",
+      "autoGenerateIntro": "Això esborrarà la interfície actual i en generarà una de nova basada en el teu diagrama de classes.",
+      "autoGenerateIntroUpdate": "S'afegirà una pàgina per a cada classe que no en tingui. A les pàgines ja generades, s'afegeixen les columnes i els botons de mètode dels nous atributs, associacions i mètodes, i només es canvien les columnes els elements de classe de les quals han canviat. Les pàgines que heu creat vosaltres i la resta d'una pàgina generada es mantenen.",
       "autoGenerateCreatedTitle": "Creat automàticament:",
       "autoGenerateItemNav": "Tauler de navegació amb enllaços a cada classe",
       "autoGenerateItemPage": "Una pàgina per a cada classe amb una taula de dades",
       "autoGenerateItemMethods": "Botons de mètode per a les classes amb mètodes",
-      "autoGenerateCannotUndo": "Si heu editat una columna l'element de classe de la qual ha canviat, preval el diagrama de classes per a aquesta columna",
+      "autoGenerateCannotUndo": "Aquesta acció no es pot desfer",
+      "autoGenerateCannotUndoUpdate": "Si heu editat una columna l'element de classe de la qual ha canviat, preval el diagrama de classes per a aquesta columna",
       "autoGenerateConfirmQuestion": "Segur que vols continuar?",
       "generateGui": "Genera la interfície",
       "guiGeneratedSuccess": "Interfície gràfica generada correctament! S'han creat pàgines, taules i botons de mètode per a totes les classes.",
@@ -3938,13 +4049,25 @@
       "diagram": "Diagrama {{diagramType}} importat correctament i afegit al projecte «{{projectName}}». Aquest diagrama s'ha convertit del format {{fileType}} al nou format de projecte.",
       "kg": "Diagrama {{diagramType}} importat correctament des de graf de coneixement i afegit al projecte «{{projectName}}».",
       "image": "Diagrama {{diagramType}} importat correctament des d'una imatge i afegit al projecte «{{projectName}}».",
-      "diagramImported": "Diagrama {{diagramType}} importat al projecte \"{{projectName}}\"."
+      "diagramImported": "Diagrama {{diagramType}} importat al projecte \"{{projectName}}\".",
+      "diagramUpdated": "Diagrama «{{title}}» actualitzat des de {{file}}."
     },
     "descriptions": {
       "imported": "Diagrama {{diagramType}} importat",
       "importedFromKg": "Diagrama {{diagramType}} importat des de graf de coneixement",
       "importedFromImage": "Diagrama {{diagramType}} importat des d'una imatge",
       "importedFromBpmnXml": "Importat des de BPMN 2.0 XML"
+    },
+    "update": {
+      "confirmTitle": "Voleu actualitzar «{{title}}» ({{type}})?",
+      "confirmDescription": "«{{title}}» té el mateix nom que {{file}}. En actualitzar-lo, el contingut se substitueix pel del fitxer i es conserva la disposició dels elements que coincideixen. Aquesta acció no es pot desfer. També podeu afegir el fitxer com a diagrama nou i deixar «{{title}}» sense canvis.",
+      "confirm": "Actualitza el diagrama",
+      "addNew": "Afegeix com a diagrama nou",
+      "kept": "Elements de «{{title}}» que es mantenen al seu lloc: {{total}}",
+      "renamed": "Canviats de nom ({{total}}): {{names}}",
+      "added": "Afegits ({{total}}): {{names}}",
+      "newConnections": "Connexions noves: {{total}}",
+      "notInFile": "No són al fitxer i, per tant, s'han eliminat ({{total}}): {{names}}"
     },
     "errors": {
       "title": "Ha fallat la importació",
@@ -4485,6 +4608,13 @@
   "errors": {
     "network": {
       "unreachable": "No s’ha pogut connectar amb el servidor. Comprova la connexió i torna-ho a provar."
+    },
+    "aiRequest": {
+      "signIn": "Aquesta funció fa servir la IA del servidor. Inicia la sessió a GitHub per utilitzar-la i torna-ho a provar.",
+      "sessionExpired": "La teva sessió de GitHub ha caducat. Torna a iniciar la sessió a GitHub i torna-ho a provar.",
+      "signInNotSetUp": "Aquesta funció fa servir la IA del servidor, però l’inici de sessió amb GitHub no està configurat en aquest servidor. Demana al seu administrador que estableixi {{setting}} a true.",
+      "tooLarge": "La sol·licitud és massa gran. Escurça el contingut i torna-ho a provar.",
+      "rateLimited": "Has arribat al límit de sol·licituds d’IA. Torna-ho a provar més tard."
     }
   },
   "interDiagram": {
@@ -4553,6 +4683,10 @@
       "label": "Registra les traces d'aquest projecte",
       "on": "Activat",
       "off": "Desactivat"
+    },
+    "planArchitecture": {
+      "label": "Planificar l'arquitectura abans de generar",
+      "hint": "Les execucions Spec-Driven planifiquen primer els components de l'aplicació, afegeixen aquest pla al projecte com a diagrama de components i escriuen el codi seguint-lo."
     },
     "clear": {
       "button": "Esborra",

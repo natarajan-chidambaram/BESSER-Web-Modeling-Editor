@@ -2,11 +2,13 @@ import { useCallback } from 'react';
 import { BesserEditor, UMLModel } from '@besser/wme';
 import { useFileDownload } from '../../../shared/services/file-download/useFileDownload';
 import { toast } from 'react-toastify';
+import { describeAiRefusal } from '../../../shared/services/errors/describeAiRefusal';
 import { reportError } from '../../../shared/services/errors/reportError';
 import { useTranslation } from 'react-i18next';
 import type { TFunction } from 'i18next';
 import { validateDiagram } from '../../../shared/services/validation/validateDiagram';
 import { confirmValidationWarnings } from '../../../shared/services/validation/confirmValidationWarnings';
+import { filenameFromContentDisposition } from '../../../shared/api/contentDisposition';
 import { generateFromDiagram, generateFromProject, type DiagramInput } from '../../../shared/api/generation';
 import { ApiError } from '../../../shared/api/api-client';
 import { ProjectStorageRepository } from '../../../shared/services/storage/ProjectStorageRepository';
@@ -104,7 +106,11 @@ export interface JSONSchemaConfig {
   mode: 'regular' | 'smart_data';
 }
 
+/** Who runs the generated circuit: IBM (Qiskit Aer, IBM Quantum) or Quobly's Pioneer emulator. */
+export type QiskitProvider = 'ibm' | 'quobly';
+
 export interface QiskitConfig {
+  provider?: QiskitProvider;
   backend: 'aer_simulator' | 'fake_backend' | 'ibm_quantum';
   shots: number;
 }
@@ -191,6 +197,11 @@ function reportGenerationFailure(error: unknown, t: TFunction, opts?: Generation
     // No toast: the caller explains it and offers to generate without audio.
     return { ok: false, error: error.detail ?? error.message, reason: 'read_aloud_audio_unavailable', cause: error };
   }
+  const aiRefusal = describeAiRefusal(error);
+  if (aiRefusal) {
+    reportError(aiRefusal, { error });
+    return { ok: false, error: aiRefusal, cause: error };
+  }
   if (error instanceof ApiError) {
     console.error('Response not OK:', error.status, error.message);
     if (error.detail && DETAIL_STATUSES.has(error.status)) {
@@ -210,14 +221,7 @@ function reportGenerationFailure(error: unknown, t: TFunction, opts?: Generation
 
 /** The file name a generation response's `Content-Disposition` gives, else a default. */
 function fileNameOf(headers: Headers): string {
-  const contentDisposition = headers.get('Content-Disposition');
-  if (contentDisposition) {
-    for (const pattern of [/filename="([^"]+)"/, /filename=([^;\s]+)/, /filename="?([^";\s]+)"?/]) {
-      const match = contentDisposition.match(pattern);
-      if (match) return match[1];
-    }
-  }
-  return 'generated_code.txt';
+  return filenameFromContentDisposition(headers.get('Content-Disposition')) ?? 'generated_code.txt';
 }
 
 /** Statuses that say the backend has no traced endpoint (an older BESSER): 404, 405, 501. */
